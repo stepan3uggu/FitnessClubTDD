@@ -48,4 +48,16 @@ public class Membership
         RemainingVisits--;
         UsedVisits++;
     }
+    public void Extend(int additionalMonths, int additionalVisits)
+    {
+        if (additionalMonths <= 0)
+            throw new ArgumentException("Срок продления должен быть больше нуля.", nameof(additionalMonths));
+
+        if (additionalVisits < 0)
+            throw new ArgumentException("Добавляемое число занятий не может быть отрицательным.", nameof(additionalVisits));
+
+        var baseDate = ExpirationDate > DateTime.Today ? ExpirationDate : DateTime.Today;
+        ExpirationDate = baseDate.AddMonths(additionalMonths);
+        RemainingVisits += additionalVisits;
+    }
 }
