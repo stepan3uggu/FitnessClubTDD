@@ -1,0 +1,230 @@
+:root {
+    --bg-dark: #18110d;
+    --bg-panel: #241914;
+    --bg-card: #2e2019;
+    --border-brown: #4d3528;
+    --accent-orange: #d95d1e;
+    --accent-orange-hover: #f06d29;
+    --text-main: #f5ebe4;
+    --text-muted: #b8a396;
+    --seat-free: #38bdf8; /* Голубенький свободный квадратик */
+    --seat-free-hover: #7dd3fc;
+    --seat-busy: #6b7280; /* Серый занятый квадратик */
+    --seat-mine: #d95d1e; /* Место текущего пользователя */
+}
+
+/* Полный отказ от скруглений (строгий минимализм) */
+*, *::before, *::after {
+    border-radius: 0 !important;
+}
+
+body {
+    background-color: var(--bg-dark);
+    color: var(--text-main);
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    margin: 0;
+}
+
+/* Шапка навигации */
+.club-navbar {
+    background-color: #120c09;
+    border-bottom: 2px solid var(--accent-orange);
+    padding: 0.85rem 0;
+}
+
+.club-brand {
+    color: var(--text-main);
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    text-decoration: none;
+    font-size: 1.15rem;
+}
+
+    .club-brand span {
+        color: var(--accent-orange);
+    }
+
+/* Фоновые секции под 3 фотографии */
+.bg-hero-gym {
+    background: linear-gradient(rgba(24, 17, 13, 0.82), rgba(24, 17, 13, 0.92)), url('/images/hero-gym.jpg') center/cover no-repeat;
+    border-bottom: 1px solid var(--border-brown);
+}
+
+.bg-hall-schedule {
+    background: linear-gradient(rgba(24, 17, 13, 0.88), rgba(24, 17, 13, 0.95)), url('/images/hall-group.jpg') center/cover no-repeat;
+}
+
+.bg-club-interior {
+    background: linear-gradient(rgba(24, 17, 13, 0.88), rgba(24, 17, 13, 0.95)), url('/images/club-interior.jpg') center/cover no-repeat;
+}
+
+/* Карточки и таблицы */
+.club-card {
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-brown);
+    margin-bottom: 1.5rem;
+}
+
+.club-card-header {
+    background-color: var(--bg-card);
+    border-bottom: 1px solid var(--border-brown);
+    padding: 0.85rem 1.25rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    font-size: 0.9rem;
+    color: var(--text-main);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.club-card-body {
+    padding: 1.25rem;
+}
+
+.table-club {
+    width: 100%;
+    color: var(--text-main);
+    border-collapse: collapse;
+}
+
+    .table-club th {
+        background-color: #1c130f;
+        color: var(--text-muted);
+        font-weight: 600;
+        text-transform: uppercase;
+        font-size: 0.78rem;
+        letter-spacing: 0.5px;
+        padding: 0.75rem;
+        border-bottom: 1px solid var(--border-brown);
+    }
+
+    .table-club td {
+        padding: 0.75rem;
+        border-bottom: 1px solid var(--border-brown);
+        vertical-align: middle;
+    }
+
+/* Кнопки и поля ввода */
+.btn-orange {
+    background-color: var(--accent-orange);
+    border: 1px solid var(--accent-orange);
+    color: #ffffff;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    font-size: 0.82rem;
+    padding: 0.55rem 1.1rem;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+    .btn-orange:hover {
+        background-color: var(--accent-orange-hover);
+        color: #ffffff;
+    }
+
+.btn-brown-outline {
+    background-color: transparent;
+    border: 1px solid var(--border-brown);
+    color: var(--text-main);
+    font-size: 0.82rem;
+    padding: 0.45rem 0.9rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+    .btn-brown-outline:hover {
+        border-color: var(--accent-orange);
+        color: var(--accent-orange);
+    }
+
+.form-control, .form-select {
+    background-color: #160f0c !important;
+    border: 1px solid var(--border-brown) !important;
+    color: var(--text-main) !important;
+}
+
+    .form-control:focus, .form-select:focus {
+        border-color: var(--accent-orange) !important;
+        box-shadow: none !important;
+    }
+
+/* Схема мест зала как в кинотеатре */
+.hall-map-wrapper {
+    background-color: #19120e;
+    border: 1px solid var(--border-brown);
+    padding: 1rem;
+}
+
+.hall-front-line {
+    border-top: 3px solid var(--accent-orange);
+    text-align: center;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--text-muted);
+    padding-top: 4px;
+    margin-bottom: 14px;
+}
+
+.seat-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.seat-row-label {
+    width: 55px;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-align: right;
+    margin-right: 6px;
+}
+
+.seat-box {
+    width: 34px;
+    height: 34px;
+    border: none;
+    font-size: 0.78rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.1s ease;
+}
+
+.seat-free {
+    background-color: var(--seat-free);
+    color: #0f172a;
+    cursor: pointer;
+}
+
+    .seat-free:hover {
+        background-color: var(--seat-free-hover);
+        transform: scale(1.06);
+    }
+
+.seat-busy {
+    background-color: var(--seat-busy);
+    color: #e5e7eb;
+    cursor: not-allowed;
+}
+
+.seat-mine {
+    background-color: var(--seat-mine);
+    color: #ffffff;
+    cursor: default;
+}
+
+.legend-square {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    vertical-align: middle;
+    margin-right: 5px;
+}

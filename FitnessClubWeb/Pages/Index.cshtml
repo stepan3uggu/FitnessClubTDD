@@ -1,0 +1,236 @@
+﻿@page
+@using FitnessClubWeb.Models
+@model IndexModel
+@{
+    ViewData["Title"] = "Главная";
+}
+
+<!-- 1. ВСТРЕЧАЮЩИЙ ЭКРАН (Приветствие + Вход / Регистрация) -->
+<section class="bg-hero-gym py-5">
+    <div class="container">
+        @if (!string.IsNullOrEmpty(Model.Message))
+        {
+            <div class="alert @(Model.IsError ? "alert-danger" : "alert-warning") mb-4" style="background: #2e2019; color: #f5ebe4; border: 1px solid var(--accent-orange);">
+                @Model.Message
+            </div>
+        }
+
+        <div class="row align-items-center g-4">
+            <div class="col-lg-7">
+                <div class="small text-uppercase mb-2" style="color: var(--accent-orange); letter-spacing: 2px;">
+                    Информационная система учета посещений
+                </div>
+                <h1 class="display-5 fw-bold text-uppercase mb-3">
+                    Фитнес-клуб <span style="color: var(--accent-orange);">IRON CLUB</span>
+                </h1>
+                <p class="lead mb-4" style="color: var(--text-muted);">
+                    Единая платформа для управления тренировками: актуальное расписание залов с выбором конкретного места, контроль остатка занятий по абонементу и ведомости посещаемости.
+                </p>
+
+                <div class="d-flex flex-wrap gap-3">
+                    <a href="#schedule-section" class="btn-orange text-decoration-none">Смотреть расписание и места</a>
+                    @if (Model.CurrentUser == null)
+                    {
+                        <a href="#auth-section" class="btn-brown-outline text-decoration-none">Зарегистрироваться</a>
+                    }
+                    else
+                    {
+                        <a asp-page="/Cabinet" class="btn-brown-outline text-decoration-none">
+                            Перейти в личный кабинет (@Model.CurrentUser.RoleDisplayName)
+                        </a>
+                    }
+                </div>
+            </div>
+
+            <!-- Блок авторизации и регистрации для гостей -->
+            <div class="col-lg-5" id="auth-section">
+                @if (Model.CurrentUser == null)
+                {
+                    <div class="club-card mb-0">
+                        <div class="club-card-header">
+                            <span>Вход в систему</span>
+                            <span class="small" style="color: var(--accent-orange);">Демо-доступ</span>
+                        </div>
+                        <div class="club-card-body">
+                            <form method="post" asp-page-handler="Login" class="mb-3">
+                                <div class="mb-2">
+                                    <input type="text" name="login" class="form-control form-control-sm" placeholder="Логин (client / trainer / admin)" required />
+                                </div>
+                                <div class="mb-2">
+                                    <input type="password" name="password" class="form-control form-control-sm" placeholder="Пароль (123)" required />
+                                </div>
+                                <button type="submit" class="btn-orange w-100">Войти в личный кабинет</button>
+                            </form>
+
+                            <div class="small p-2 mb-3" style="background: #160f0c; border: 1px solid var(--border-brown); color: var(--text-muted);">
+                                <strong>Тестовые аккаунты (пароль 123):</strong><br />
+                                • Клиент: <code>client</code><br />
+                                • Тренер: <code>trainer</code><br />
+                                • Администратор: <code>admin</code>
+                            </div>
+
+                            <hr style="border-color: var(--border-brown);" />
+                            <div class="small text-uppercase fw-bold mb-2" style="color: var(--accent-orange);">Быстрая регистрация клиента</div>
+                            <form method="post" asp-page-handler="Register">
+                                <div class="row g-2">
+                                    <div class="col-12">
+                                        <input type="text" name="fullName" class="form-control form-control-sm" placeholder="ФИО полностью" required />
+                                    </div>
+                                    <div class="col-6">
+                                        <input type="text" name="login" class="form-control form-control-sm" placeholder="Придумайте логин" required />
+                                    </div>
+                                    <div class="col-6">
+                                        <input type="password" name="password" class="form-control form-control-sm" placeholder="Пароль" required />
+                                    </div>
+                                    <div class="col-6">
+                                        <input type="text" name="phone" class="form-control form-control-sm" placeholder="Телефон" />
+                                    </div>
+                                    <div class="col-6">
+                                        <input type="date" name="birthDate" class="form-control form-control-sm" />
+                                    </div>
+                                    <div class="col-12">
+                                        <button type="submit" class="btn-brown-outline w-100">Зарегистрироваться</button>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="club-card mb-0">
+                        <div class="club-card-header">Вы авторизованы</div>
+                        <div class="club-card-body">
+                            <p class="mb-1"><strong>Пользователь:</strong> @Model.CurrentUser.FullName</p>
+                            <p class="mb-3"><strong>Роль в системе:</strong> <span style="color: var(--accent-orange);">@Model.CurrentUser.RoleDisplayName</span></p>
+                            <a asp-page="/Cabinet" class="btn-orange w-100 d-block text-center text-decoration-none">
+                                Открыть рабочую панель роли
+                            </a>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 2. РАСПИСАНИЕ ЗАНЯТИЙ СО СХЕМОЙ МЕСТ ЗАЛА (КАК В КИНОТЕАТРЕ) -->
+<section class="bg-hall-schedule py-5" id="schedule-section">
+    <div class="container">
+        <div class="d-flex flex-wrap justify-content-between align-items-end mb-4">
+            <div>
+                <div class="small text-uppercase" style="color: var(--accent-orange); letter-spacing: 1.5px;">Онлайн-бронирование</div>
+                <h2 class="text-uppercase fw-bold m-0">Расписание и карта мест в залах</h2>
+            </div>
+            <div class="small mt-2">
+                <span class="legend-square" style="background: var(--seat-free);"></span> Свободно (нажмите для записи) &nbsp;&nbsp;
+                <span class="legend-square" style="background: var(--seat-busy);"></span> Занято &nbsp;&nbsp;
+                <span class="legend-square" style="background: var(--seat-mine);"></span> Ваше место
+            </div>
+        </div>
+
+        <div class="row g-4">
+            @foreach (var session in Model.Repo.Sessions)
+            {
+                <div class="col-lg-6">
+                    <div class="club-card h-100 mb-0">
+                        <div class="club-card-header">
+                            <span>@session.Workout.Name</span>
+                            <span style="color: var(--accent-orange);">@session.StartTime.ToString("dd.MM.yyyy HH:mm")</span>
+                        </div>
+                        <div class="club-card-body">
+                            <div class="mb-3 small" style="color: var(--text-muted);">
+                                <div><strong>Зал:</strong> @session.Hall.Name</div>
+                                <div><strong>Тренер:</strong> @session.TrainerName | <strong>Категория:</strong> @session.Workout.AgeCategory</div>
+                                <div><strong>Свободно мест:</strong> @session.FreeSpots из @session.Hall.Capacity</div>
+                            </div>
+
+                            <!-- Карта зала с квадратиками мест -->
+                            <div class="hall-map-wrapper">
+                                <div class="hall-front-line">Зона тренера / Зеркала</div>
+
+                                @{
+                                    int seatCounter = 1;
+                                }
+                                @for (int r = 1; r <= session.Hall.Rows; r++)
+                                {
+                                    <div class="seat-row">
+                                        <span class="seat-row-label">Ряд @r</span>
+                                        @for (int s = 1; s <= session.Hall.SeatsPerRow; s++)
+                                        {
+                                            int currentSeat = seatCounter++;
+                                            bool isBooked = session.SeatBookings.TryGetValue(currentSeat, out var booking);
+                                            bool isMySeat = isBooked && Model.CurrentUser != null && booking!.ClientId == Model.CurrentUser.Id;
+
+                                            if (isMySeat)
+                                            {
+                                                <button type="button" class="seat-box seat-mine" title="Ваше место №@currentSeat (@booking!.Status)">
+                                                    @currentSeat
+                                                </button>
+                                            }
+                                            else if (isBooked)
+                                            {
+                                                <button type="button" class="seat-box seat-busy" title="Занято (@booking!.ClientFullName)" disabled>
+                                                    @currentSeat
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                <form method="post" asp-page-handler="BookSeat" class="d-inline m-0">
+                                                    <input type="hidden" name="sessionId" value="@session.Id" />
+                                                    <input type="hidden" name="seatNumber" value="@currentSeat" />
+                                                    <button type="submit" class="seat-box seat-free" title="Записаться на место №@currentSeat">
+                                                        @currentSeat
+                                                    </button>
+                                                </form>
+                                            }
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</section>
+
+<!-- 3. ПРАЙС-ЛИСТ УСЛУГ И ВХОДЯЩИХ В НИХ ТИПОВ ЗАНЯТИЙ -->
+<section class="bg-club-interior py-5 border-top" style="border-color: var(--border-brown) !important;">
+    <div class="container">
+        <div class="small text-uppercase" style="color: var(--accent-orange); letter-spacing: 1.5px;">Тарифная сетка</div>
+        <h2 class="text-uppercase fw-bold mb-4">Услуги клуба и включенные направления</h2>
+
+        <div class="row g-4">
+            @foreach (var service in Model.Repo.Services)
+            {
+                <div class="col-md-4">
+                    <div class="club-card h-100 mb-0">
+                        <div class="club-card-header">
+                            <span>@service.Name</span>
+                        </div>
+                        <div class="club-card-body d-flex flex-column justify-content-between">
+                            <div>
+                                <div class="fs-3 fw-bold mb-2" style="color: var(--accent-orange);">
+                                    @service.BasePrice.ToString("N0") ₽ <span class="fs-6 fw-normal text-muted">/ @service.DurationDays дн.</span>
+                                </div>
+                                <div class="small mb-3">Количество тренировок по абонементу: <strong>@service.VisitsIncluded</strong></div>
+                                <div class="small text-uppercase fw-bold mb-1" style="color: var(--text-muted);">Доступные типы занятий:</div>
+                                <ul class="small ps-3 mb-3">
+                                    @foreach (var w in service.IncludedWorkouts)
+                                    {
+                                        <li>@w.Name (@w.DurationMinutes мин.)</li>
+                                    }
+                                </ul>
+                            </div>
+                            <a href="@(Model.CurrentUser == null ? "#auth-section" : "/Cabinet")" class="btn-brown-outline text-center text-decoration-none">
+                                Оформить абонемент на услугу
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</section>

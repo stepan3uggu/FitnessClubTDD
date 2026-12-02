@@ -1,0 +1,355 @@
+﻿@page
+@using FitnessClubWeb.Models
+@model CabinetModel
+@{
+    ViewData["Title"] = "Личный кабинет";
+}
+
+<div class="container py-4">
+    @if (!string.IsNullOrEmpty(Model.Message))
+    {
+        <div class="alert mb-4" style="background: #2e2019; color: #f5ebe4; border: 1px solid var(--accent-orange);">
+            @Model.Message
+        </div>
+    }
+
+    <div class="d-flex justify-content-between align-items-center mb-4 pb-2 border-bottom" style="border-color: var(--border-brown) !important;">
+        <div>
+            <div class="small text-uppercase" style="color: var(--accent-orange);">Рабочее пространство роли</div>
+            <h2 class="text-uppercase fw-bold m-0">@Model.CurrentUser!.FullName — @Model.CurrentUser.RoleDisplayName</h2>
+        </div>
+        <a asp-page="/Index" class="btn-brown-outline text-decoration-none">К расписанию и залам</a>
+    </div>
+
+    @* ==================== ИНТЕРФЕЙС КЛИЕНТА ==================== *@
+    @if (Model.CurrentUser is ClientUser client)
+    {
+        var myMemberships = Model.Repo.Memberships.Where(m => m.ClientId == client.Id).ToList();
+
+        <div class="club-card">
+            <div class="club-card-header">
+                <span>Мои абонементы и остаток занятий</span>
+                <span class="small" style="color: var(--text-muted);">1 абонемент = 1 услуга прайс-листа</span>
+            </div>
+            <div class="club-card-body">
+                <!-- Оформление нового абонемента клиентом -->
+                <form method="post" asp-page-handler="BuyMyMembership" class="row g-2 mb-4">
+                    <div class="col-md-8">
+                        <select name="serviceId" class="form-select">
+                            @foreach (var s in Model.Repo.Services)
+                            {
+                                <option value="@s.Id">Услуга: @s.Name — @s.BasePrice ₽ (@s.VisitsIncluded занятий)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <button type="submit" class="btn-orange w-100">Купить абонемент</button>
+                    </div>
+                </form>
+
+                @if (myMemberships.Any())
+                {
+                    <table class="table-club">
+                        <thead>
+                            <tr>
+                                <th>№</th>
+                                <th>Услуга (Тариф)</th>
+                                <th>Доступные направления</th>
+                                <th>Остаток / Использовано</th>
+                                <th>Действует до</th>
+                                <th>Статус</th>
+                                <th>Управление</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var m in myMemberships)
+                            {
+                                <tr>
+                                    <td>#@m.Id</td>
+                                    <td><strong>@m.Service.Name</strong></td>
+                                    <td class="small">@string.Join(", ", m.Service.IncludedWorkouts.Select(w => w.Name))</td>
+                                    <td><strong style="color: var(--accent-orange);">@m.RemainingVisits</strong> / @m.UsedVisits</td>
+                                    <td>@m.ExpirationDate.ToString("dd.MM.yyyy")</td>
+                                    <td>@m.StateName</td>
+                                    <td>
+                                        <form method="post" asp-page-handler="ToggleFreeze" class="m-0">
+                                            <input type="hidden" name="membershipId" value="@m.Id" />
+                                            <button type="submit" class="btn-brown-outline">
+                                                @(m.IsFrozen ? "Разморозить" : "Заморозить")
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+                else
+                {
+                    <p class="text-muted m-0">У вас пока нет активных абонементов. Выберите услугу выше, чтобы оформить первый абонемент.</p>
+                }
+            </div>
+        </div>
+
+        <!-- Отзывы клиента о тренировках -->
+        <div class="club-card">
+            <div class="club-card-header">Оставить отзыв о тренировке</div>
+            <div class="club-card-body">
+                <form method="post" asp-page-handler="LeaveReview" class="row g-2 mb-4">
+                    <div class="col-md-4">
+                        <select name="sessionId" class="form-select">
+                            @foreach (var s in Model.Repo.Sessions)
+                            {
+                                <option value="@s.Id">@s.Workout.Name (Тренер: @s.TrainerName)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <select name="rating" class="form-select">
+                            <option value="5">Оценка: 5</option>
+                            <option value="4">Оценка: 4</option>
+                            <option value="3">Оценка: 3</option>
+                            <option value="2">Оценка: 2</option>
+                            <option value="1">Оценка: 1</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <input type="text" name="comment" class="form-control" placeholder="Ваш комментарий о занятии..." required />
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn-orange w-100">Отправить</button>
+                    </div>
+                </form>
+
+                @foreach (var rev in Model.Repo.Reviews)
+                {
+                    <div class="p-2 mb-2" style="background: #160f0c; border-left: 3px solid var(--accent-orange);">
+                        <strong>@rev.ClientFullName</strong> — @rev.WorkoutTitle (Оценка: @rev.Rating/5):
+                        <span class="text-muted">@rev.Comment</span>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+    @* ==================== ИНТЕРФЕЙС ТРЕНЕРА ==================== *@
+    @if (Model.CurrentUser is TrainerUser trainer)
+    {
+        var mySessions = Model.Repo.Sessions.Where(s => s.TrainerId == trainer.Id).ToList();
+
+        <div class="club-card">
+            <div class="club-card-header">
+                <span>Ведомости посещаемости моих тренировок</span>
+                <span class="small" style="color: var(--accent-orange);">Специализация: @trainer.Specialization</span>
+            </div>
+            <div class="club-card-body">
+                @foreach (var session in mySessions)
+                {
+                    <div class="p-3 mb-3" style="background: #160f0c; border: 1px solid var(--border-brown);">
+                        <div class="d-flex justify-content-between mb-2">
+                            <strong>@session.Workout.Name — @session.Hall.Name</strong>
+                            <span style="color: var(--accent-orange);">@session.StartTime.ToString("dd.MM.yyyy HH:mm")</span>
+                        </div>
+
+                        @if (session.SeatBookings.Any())
+                        {
+                            <table class="table-club">
+                                <thead>
+                                    <tr>
+                                        <th>Место №</th>
+                                        <th>Клиент</th>
+                                        <th>Статус</th>
+                                        <th>Отметка тренера</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var kv in session.SeatBookings.OrderBy(x => x.Key))
+                                    {
+                                        var rec = kv.Value;
+                                        <tr>
+                                            <td><strong>№@rec.SeatNumber</strong></td>
+                                            <td>@rec.ClientFullName</td>
+                                            <td>@rec.Status</td>
+                                            <td>
+                                                @if (rec.Status == "Записан")
+                                                {
+                                                    <form method="post" asp-page-handler="MarkAttendance" class="d-inline">
+                                                        <input type="hidden" name="sessionId" value="@session.Id" />
+                                                        <input type="hidden" name="seatNumber" value="@rec.SeatNumber" />
+                                                        <input type="hidden" name="isPresent" value="true" />
+                                                        <button type="submit" class="btn-orange">Присутствовал (-1 занятие)</button>
+                                                    </form>
+                                                    <form method="post" asp-page-handler="MarkAttendance" class="d-inline">
+                                                        <input type="hidden" name="sessionId" value="@session.Id" />
+                                                        <input type="hidden" name="seatNumber" value="@rec.SeatNumber" />
+                                                        <input type="hidden" name="isPresent" value="false" />
+                                                        <button type="submit" class="btn-brown-outline">Не явился</button>
+                                                    </form>
+                                                }
+                                                else
+                                                {
+                                                    <span class="small text-muted">Отметка зафиксирована</span>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        }
+                        else
+                        {
+                            <div class="small text-muted">На этот сеанс пока никто не записался.</div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+    @* ==================== ИНТЕРФЕЙС АДМИНИСТРАТОРА ==================== *@
+    @if (Model.CurrentUser is AdministratorUser)
+    {
+        <!-- 1. Продажа и продление абонементов -->
+        <div class="club-card">
+            <div class="club-card-header">Продажа и продление абонементов клиентов</div>
+            <div class="club-card-body">
+                <form method="post" asp-page-handler="AdminSellMembership" class="row g-2 mb-4">
+                    <div class="col-md-4">
+                        <select name="clientId" class="form-select">
+                            @foreach (var c in Model.Repo.Users.OfType<ClientUser>())
+                            {
+                                <option value="@c.Id">@c.FullName (@c.Login)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-5">
+                        <select name="serviceId" class="form-select">
+                            @foreach (var s in Model.Repo.Services)
+                            {
+                                <option value="@s.Id">@s.Name — @s.BasePrice ₽</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <button type="submit" class="btn-orange w-100">Оформить абонемент</button>
+                    </div>
+                </form>
+
+                <table class="table-club">
+                    <thead>
+                        <tr>
+                            <th>Клиент</th>
+                            <th>Услуга</th>
+                            <th>Остаток</th>
+                            <th>Срок до</th>
+                            <th>Статус</th>
+                            <th>Действие</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var m in Model.Repo.Memberships)
+                        {
+                            <tr>
+                                <td>@m.ClientFullName</td>
+                                <td>@m.Service.Name</td>
+                                <td><strong>@m.RemainingVisits</strong></td>
+                                <td>@m.ExpirationDate.ToString("dd.MM.yyyy")</td>
+                                <td>@m.StateName</td>
+                                <td>
+                                    <form method="post" asp-page-handler="AdminExtendMembership" class="m-0">
+                                        <input type="hidden" name="membershipId" value="@m.Id" />
+                                        <button type="submit" class="btn-brown-outline">Продлить (+1 мес.)</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 2. Добавление сеанса в расписание -->
+        <div class="club-card">
+            <div class="club-card-header">Формирование расписания тренировок</div>
+            <div class="club-card-body">
+                <form method="post" asp-page-handler="AdminAddSession" class="row g-2">
+                    <div class="col-md-3">
+                        <select name="workoutId" class="form-select">
+                            @foreach (var w in Model.Repo.WorkoutTypes)
+                            {
+                                <option value="@w.Id">@w.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <select name="trainerId" class="form-select">
+                            @foreach (var t in Model.Repo.Users.OfType<TrainerUser>())
+                            {
+                                <option value="@t.Id">@t.FullName</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <select name="hallId" class="form-select">
+                            @foreach (var h in Model.Repo.Halls)
+                            {
+                                <option value="@h.Id">@h.Name (@h.Capacity мест)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <button type="submit" class="btn-orange w-100">Добавить в расписание</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 3. Справочник залов и инвентаря -->
+        <div class="club-card">
+            <div class="club-card-header">Справочник залов, сетки мест и инвентаря</div>
+            <div class="club-card-body">
+                <form method="post" asp-page-handler="AdminAddHall" class="row g-2 mb-4">
+                    <div class="col-md-3">
+                        <input type="text" name="name" class="form-control" placeholder="Название нового зала" required />
+                    </div>
+                    <div class="col-md-2">
+                        <input type="number" name="rows" class="form-control" placeholder="Рядов (напр. 3)" min="1" max="10" required />
+                    </div>
+                    <div class="col-md-2">
+                        <input type="number" name="seatsPerRow" class="form-control" placeholder="Мест в ряду" min="1" max="12" required />
+                    </div>
+                    <div class="col-md-3">
+                        <input type="text" name="inventoryName" class="form-control" placeholder="Инвентарь (напр. Гантели)" />
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn-orange w-100">Добавить зал</button>
+                    </div>
+                </form>
+
+                <table class="table-club">
+                    <thead>
+                        <tr>
+                            <th>Зал</th>
+                            <th>Схема мест</th>
+                            <th>Закрепленный инвентарь</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var h in Model.Repo.Halls)
+                        {
+                            <tr>
+                                <td><strong>@h.Name</strong></td>
+                                <td>@h.Rows рядов × @h.SeatsPerRow мест (Всего: @h.Capacity)</td>
+                                <td class="small">
+                                    @(h.Inventory.Any()
+                                                                ? string.Join(", ", h.Inventory.Select(i => $"{i.Name} ({i.Quantity} шт.)"))
+                                                                : "Инвентарь не указан")
+                        </td>
+                    </tr>
+                                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>
