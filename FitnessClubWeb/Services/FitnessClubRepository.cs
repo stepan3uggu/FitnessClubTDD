@@ -1,43 +1,32 @@
 ﻿using FitnessClubWeb.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace FitnessClubWeb.Services;
 
-/// <summary>
-/// Единое хранилище и бизнес-логика ИС «Фитнес-клуб» для всех ролей пользователей.
-/// </summary>
 public class FitnessClubRepository
 {
-    public List<UserAccount> Users { get; } = new();
-    public List<Hall> Halls { get; } = new();
-    public List<WorkoutType> WorkoutTypes { get; } = new();
-    public List<ServiceTariff> Services { get; } = new();
-    public List<ClientMembership> Memberships { get; } = new();
-    public List<TrainingSession> Sessions { get; } = new();
-    public List<SessionReview> Reviews { get; } = new();
+    private readonly FitnessClubDbContext _db;
 
-    private int _nextVisitId = 1;
-
-    public FitnessClubRepository()
+    public FitnessClubRepository(FitnessClubDbContext db)
     {
-        SeedData();
+        _db = db;
     }
 
-    private void SeedData()
+    public void EnsureDatabaseSeeded()
     {
-        // 1. Пользователи всех трех ролей (для быстрого входа на защите)
+        _db.Database.EnsureCreated();
+        if (_db.Users.Any()) return;
+
         var admin = new AdministratorUser
         {
-            Id = 1,
             FullName = "Администратор Клуба",
             Login = "admin",
             Password = "123",
             Email = "admin@fitclub.ru",
             Phone = "+7 (900) 111-11-11"
         };
-
         var trainer1 = new TrainerUser
         {
-            Id = 2,
             FullName = "Харитонов С.М.",
             Login = "trainer",
             Password = "123",
@@ -46,22 +35,49 @@ public class FitnessClubRepository
             Specialization = "Волейбол и ОФП",
             ExperienceYears = 4
         };
-
         var trainer2 = new TrainerUser
         {
-            Id = 3,
             FullName = "Смирнова А.И.",
             Login = "yoga_coach",
             Password = "123",
             Email = "smirnova@fitclub.ru",
             Phone = "+7 (900) 333-33-33",
-            Specialization = "Йога и стретчинг",
+            Specialization = "Хатха-йога",
             ExperienceYears = 6
+        };
+        var trainer3 = new TrainerUser
+        {
+            FullName = "Волков К.Д.",
+            Login = "cross_coach",
+            Password = "123",
+            Email = "volkov@fitclub.ru",
+            Phone = "+7 (900) 444-11-22",
+            Specialization = "Функциональный тренинг",
+            ExperienceYears = 5
+        };
+        var trainer4 = new TrainerUser
+        {
+            FullName = "Морозов Д.В.",
+            Login = "gym_coach",
+            Password = "123",
+            Email = "morozov@fitclub.ru",
+            Phone = "+7 (900) 555-11-33",
+            Specialization = "Тренажерный зал",
+            ExperienceYears = 7
+        };
+        var trainer5 = new TrainerUser
+        {
+            FullName = "Соколова М.О.",
+            Login = "swim_coach",
+            Password = "123",
+            Email = "sokolova@fitclub.ru",
+            Phone = "+7 (900) 666-11-44",
+            Specialization = "Бассейн (плавание)",
+            ExperienceYears = 8
         };
 
         var client1 = new ClientUser
         {
-            Id = 4,
             FullName = "Иванов Алексей Петрович",
             Login = "client",
             Password = "123",
@@ -69,10 +85,8 @@ public class FitnessClubRepository
             Phone = "+7 (900) 444-44-44",
             BirthDate = new DateTime(2003, 5, 14)
         };
-
         var client2 = new ClientUser
         {
-            Id = 5,
             FullName = "Петрова Елена Викторовна",
             Login = "petrova",
             Password = "123",
@@ -81,236 +95,349 @@ public class FitnessClubRepository
             BirthDate = new DateTime(2001, 9, 22)
         };
 
-        Users.AddRange(new UserAccount[] { admin, trainer1, trainer2, client1, client2 });
+        _db.Users.AddRange(admin, trainer1, trainer2, trainer3, trainer4, trainer5, client1, client2);
 
-        // 2. Залы и закрепленный за ними инвентарь (композиция 1 -> 0..*)
         var hallGroup = new Hall
         {
-            Id = 1,
-            Name = "Зал №1 «Терракота» (Групповые программы)",
+            Name = "Зал №1 «Терракота»",
+            Description = "Просторный зал с панорамными зеркалами, пробковым покрытием и системой климат-контроля.",
+            ImagePath = "/images/hall-1.jpg",
             Rows = 3,
-            SeatsPerRow = 5, // 15 мест
+            SeatsPerRow = 5,
             Inventory = new List<InventoryItem>
             {
-                new() { Id = 1, Name = "Коврики для йоги", Quantity = 15 },
-                new() { Id = 2, Name = "Блоки и ремни для растяжки", Quantity = 30 }
+                new() { Name = "Коврики для йоги", Quantity = 15 },
+                new() { Name = "Опорные блоки", Quantity = 30 }
             }
         };
-
         var hallGame = new Hall
         {
-            Id = 2,
-            Name = "Зал №2 «Арена» (Игровой зал)",
+            Name = "Зал №2 «Арена»",
+            Description = "Игровой зал со спортивным паркетом, профессиональными стойками и сеткой.",
+            ImagePath = "/images/hall-2.jpg",
             Rows = 2,
-            SeatsPerRow = 6, // 12 мест
+            SeatsPerRow = 6,
             Inventory = new List<InventoryItem>
             {
-                new() { Id = 3, Name = "Мячи волейбольные Mikasa", Quantity = 10 },
-                new() { Id = 4, Name = "Сетка волейбольная профессиональная", Quantity = 1 }
+                new() { Name = "Мячи волейбольные Mikasa", Quantity = 10 },
+                new() { Name = "Сетка волейбольная", Quantity = 1 }
             }
         };
-
+        var hallFunctional = new Hall
+        {
+            Name = "Зал №3 «Кросс-зона»",
+            Description = "Зона функционального тренинга с канатами, тумбами, гирями и петлями TRX.",
+            ImagePath = "/images/hall-3.jpg",
+            Rows = 2,
+            SeatsPerRow = 5,
+            Inventory = new List<InventoryItem>
+            {
+                new() { Name = "Гири (8–24 кг)", Quantity = 12 },
+                new() { Name = "Петли TRX", Quantity = 10 }
+            }
+        };
         var hallGym = new Hall
         {
-            Id = 3,
-            Name = "Зал №3 «Железо» (Силовой тренинг)",
-            Rows = 2,
-            SeatsPerRow = 4, // 8 мест
+            Name = "Тренажерный зал «Железо»",
+            Description = "Силовая и кардио-зона с профессиональными тренажерами, силовыми рамами и гантельным рядом.",
+            ImagePath = "/images/workout-gym.jpg",
+            Rows = 3,
+            SeatsPerRow = 5,
             Inventory = new List<InventoryItem>
             {
-                new() { Id = 5, Name = "Олимпийские грифы и стойки", Quantity = 6 },
-                new() { Id = 6, Name = "Гантельный ряд (1–40 кг)", Quantity = 2 }
+                new() { Name = "Олимпийские грифы и диски", Quantity = 6 },
+                new() { Name = "Гантельный ряд (1–40 кг)", Quantity = 2 }
             }
         };
+        var hallPool = new Hall
+        {
+            Name = "Аква-зона «Лагуна»",
+            Description = "25-метровый бассейн с 4 дорожками, озоновой очисткой воды и температурой +28°C.",
+            ImagePath = "/images/workout-pool.jpg",
+            Rows = 2,
+            SeatsPerRow = 4,
+            Inventory = new List<InventoryItem>
+            {
+                new() { Name = "Доски для плавания", Quantity = 12 },
+                new() { Name = "Аквапояса", Quantity = 8 }
+            }
+        };
+        _db.Halls.AddRange(hallGroup, hallGame, hallFunctional, hallGym, hallPool);
+        _db.SaveChanges();
 
-        Halls.AddRange(new[] { hallGroup, hallGame, hallGym });
-
-        // 3. Типы занятий
         var yoga = new WorkoutType
         {
-            Id = 1,
             Name = "Хатха-йога",
-            Description = "Баланс, гибкость и работа с дыханием",
+            Description = "Развитие гибкости, укрепление глубоких мышц спины и дыхательные практики.",
+            ImagePath = "/images/workout-yoga.jpg",
             DurationMinutes = 60,
-            AgeCategory = "Взрослые (16+)"
+            AgeCategory = "Взрослые (16+)",
+            DefaultHallId = hallGroup.Id
         };
-
         var volleyball = new WorkoutType
         {
-            Id = 2,
             Name = "Волейбол (секция и техника)",
-            Description = "Отработка передач, нападающего удара и игровая практика",
+            Description = "Отработка верхней и нижней передачи, нападающего удара и командная игра.",
+            ImagePath = "/images/workout-volleyball.jpg",
             DurationMinutes = 90,
-            AgeCategory = "Дети и молодежь (10–21)"
+            AgeCategory = "Дети и молодежь (10–21)",
+            DefaultHallId = hallGame.Id
         };
-
         var functional = new WorkoutType
         {
-            Id = 3,
             Name = "Функциональный тренинг",
-            Description = "Круговая силовая нагрузка на все группы мышц",
+            Description = "Высокоинтенсивная круговая групповая тренировка с тренером на выносливость и координацию.",
+            ImagePath = "/images/workout-functional.jpg",
             DurationMinutes = 60,
-            AgeCategory = "Взрослые (18+)"
+            AgeCategory = "Взрослые (18+)",
+            DefaultHallId = hallFunctional.Id
         };
-
-        WorkoutTypes.AddRange(new[] { yoga, volleyball, functional });
-
-        // 4. Услуги прайс-листа (агрегация 1 Услуга -> 1..* Типов занятий)
-        var serviceStandard = new ServiceTariff
+        var gym = new WorkoutType
         {
-            Id = 1,
-            Name = "Standard (Йога + Функционал)",
-            BasePrice = 2800m,
+            Name = "Тренажерный зал",
+            Description = "Самостоятельные и вводные тренировки на силовых и кардиотренажерах в свободном темпе.",
+            ImagePath = "/images/workout-gym.jpg",
+            DurationMinutes = 90,
+            AgeCategory = "Взрослые (16+)",
+            DefaultHallId = hallGym.Id
+        };
+        var pool = new WorkoutType
+        {
+            Name = "Бассейн (плавание)",
+            Description = "Свободное плавание по дорожкам и постановка техники кроля и брасса.",
+            ImagePath = "/images/workout-pool.jpg",
+            DurationMinutes = 60,
+            AgeCategory = "Все возрасты (12+)",
+            DefaultHallId = hallPool.Id
+        };
+        _db.WorkoutTypes.AddRange(yoga, volleyball, functional, gym, pool);
+
+        var sGym = new ServiceTariff
+        {
+            Name = "Базовый «Тренажерный зал»",
+            BasePrice = 2400m,
             DurationDays = 30,
             VisitsIncluded = 8,
-            IncludedWorkouts = new List<WorkoutType> { yoga, functional }
+            IncludedWorkouts = new List<WorkoutType> { gym }
         };
-
-        var serviceVolley = new ServiceTariff
+        var sVolley = new ServiceTariff
         {
-            Id = 2,
             Name = "Секция «Волейбол»",
-            BasePrice = 2200m,
+            BasePrice = 2400m,
             DurationDays = 30,
             VisitsIncluded = 8,
             IncludedWorkouts = new List<WorkoutType> { volleyball }
         };
-
-        var serviceVip = new ServiceTariff
+        var sStandard = new ServiceTariff
         {
-            Id = 3,
-            Name = "VIP Безлимит направлений",
-            BasePrice = 4900m,
+            Name = "Standard (Йога + Функционал)",
+            BasePrice = 3100m,
+            DurationDays = 30,
+            VisitsIncluded = 8,
+            IncludedWorkouts = new List<WorkoutType> { yoga, functional }
+        };
+        var sAquaGym = new ServiceTariff
+        {
+            Name = "Фитнес + Бассейн",
+            BasePrice = 4200m,
+            DurationDays = 30,
+            VisitsIncluded = 12,
+            IncludedWorkouts = new List<WorkoutType> { gym, pool }
+        };
+        var sVip = new ServiceTariff
+        {
+            Name = "VIP Полный безлимит (Все 5 направлений)",
+            BasePrice = 6500m,
             DurationDays = 30,
             VisitsIncluded = 16,
-            IncludedWorkouts = new List<WorkoutType> { yoga, volleyball, functional }
+            IncludedWorkouts = new List<WorkoutType> { yoga, volleyball, functional, gym, pool }
         };
+        _db.Services.AddRange(sGym, sVolley, sStandard, sAquaGym, sVip);
+        _db.SaveChanges();
 
-        Services.AddRange(new[] { serviceStandard, serviceVolley, serviceVip });
-
-        // 5. Абонементы клиентов (каждый абонемент оформлен ровно на 1 Услугу)
         var m1 = new ClientMembership
         {
-            Id = 1,
             ClientId = client1.Id,
             ClientFullName = client1.FullName,
-            Service = serviceStandard,
+            ServiceId = sStandard.Id,
             PurchaseDate = DateTime.Today.AddDays(-5),
             ExpirationDate = DateTime.Today.AddDays(25),
             RemainingVisits = 7,
             UsedVisits = 1
         };
-
         var m2 = new ClientMembership
         {
-            Id = 2,
             ClientId = client2.Id,
             ClientFullName = client2.FullName,
-            Service = serviceVip,
+            ServiceId = sVip.Id,
             PurchaseDate = DateTime.Today.AddDays(-3),
             ExpirationDate = DateTime.Today.AddDays(27),
             RemainingVisits = 14,
             UsedVisits = 2
         };
+        _db.Memberships.AddRange(m1, m2);
+        _db.SaveChanges();
 
-        Memberships.AddRange(new[] { m1, m2 });
+        GenerateRealisticWeekSchedule();
 
-        // 6. Расписание сеансов с предзанятыми местами для наглядности схемы зала
-        var session1 = new TrainingSession
-        {
-            Id = 1,
-            Workout = yoga,
-            TrainerId = trainer2.Id,
-            TrainerName = trainer2.FullName,
-            Hall = hallGroup,
-            StartTime = DateTime.Today.AddHours(18)
-        };
-        // Займем пару мест заранее (будут серыми квадратиками на схеме)
-        session1.SeatBookings[3] = new VisitRecord
-        {
-            Id = _nextVisitId++,
-            SessionId = 1,
-            MembershipId = m2.Id,
-            ClientId = client2.Id,
-            ClientFullName = client2.FullName,
-            SeatNumber = 3,
-            Status = "Записан"
-        };
-        session1.SeatBookings[8] = new VisitRecord
-        {
-            Id = _nextVisitId++,
-            SessionId = 1,
-            MembershipId = 0,
-            ClientId = 0,
-            ClientFullName = "Сидоров Д.А.",
-            SeatNumber = 8,
-            Status = "Записан"
-        };
+        _db.Reviews.AddRange(
+            new SessionReview
+            {
+                ClientId = client2.Id,
+                ClientFullName = client2.FullName,
+                SessionId = 1,
+                WorkoutTitle = "Хатха-йога",
+                Rating = 5,
+                Comment = "Отличный просторный зал и внимательный тренер Смирнова А.И.",
+                IsApproved = true
+            },
+            new SessionReview
+            {
+                ClientId = client1.Id,
+                ClientFullName = client1.FullName,
+                SessionId = 2,
+                WorkoutTitle = "Волейбол (секция и техника)",
+                Rating = 5,
+                Comment = "Высокий темп тренировки, много игровой практики и разбор ошибок.",
+                IsApproved = true
+            },
+            new SessionReview
+            {
+                ClientId = client2.Id,
+                ClientFullName = client2.FullName,
+                SessionId = 3,
+                WorkoutTitle = "Бассейн (плавание)",
+                Rating = 5,
+                Comment = "Чистая теплая вода, удобные дорожки и отличная постановка техники.",
+                IsApproved = true
+            }
+        );
 
-        var session2 = new TrainingSession
-        {
-            Id = 2,
-            Workout = volleyball,
-            TrainerId = trainer1.Id,
-            TrainerName = trainer1.FullName,
-            Hall = hallGame,
-            StartTime = DateTime.Today.AddHours(16)
-        };
-        session2.SeatBookings[1] = new VisitRecord
-        {
-            Id = _nextVisitId++,
-            SessionId = 2,
-            MembershipId = m2.Id,
-            ClientId = client2.Id,
-            ClientFullName = client2.FullName,
-            SeatNumber = 1,
-            Status = "Записан"
-        };
-
-        var session3 = new TrainingSession
-        {
-            Id = 3,
-            Workout = functional,
-            TrainerId = trainer1.Id,
-            TrainerName = trainer1.FullName,
-            Hall = hallGym,
-            StartTime = DateTime.Today.AddDays(1).AddHours(19)
-        };
-
-        Sessions.AddRange(new[] { session1, session2, session3 });
-
-        // 7. Отзывы клиентов
-        Reviews.Add(new SessionReview
-        {
-            Id = 1,
-            ClientId = client2.Id,
-            ClientFullName = client2.FullName,
-            SessionId = 1,
-            WorkoutTitle = "Хатха-йога",
-            Rating = 5,
-            Comment = "Отличное занятие, комфортный зал и внимательный тренер."
-        });
+        _db.SaveChanges();
     }
 
-    public UserAccount? Authenticate(string login, string password)
+    public void GenerateRealisticWeekSchedule()
     {
-        return Users.FirstOrDefault(u =>
-            u.Login.Equals(login.Trim(), StringComparison.OrdinalIgnoreCase) &&
-            u.Password == password);
+        var workouts = _db.WorkoutTypes.ToList();
+        var trainers = _db.Trainers.ToList();
+        if (!workouts.Any() || !trainers.Any()) return;
+
+        var yoga = workouts.First(w => w.Name.Contains("йога"));
+        var volley = workouts.First(w => w.Name.Contains("Волейбол"));
+        var func = workouts.First(w => w.Name.Contains("Функциональный"));
+        var gym = workouts.First(w => w.Name.Contains("Тренажерный"));
+        var pool = workouts.First(w => w.Name.Contains("Бассейн"));
+
+        var tVolley = trainers.FirstOrDefault(t => t.Specialization.Contains("Волейбол")) ?? trainers[0];
+        var tYoga = trainers.FirstOrDefault(t => t.Specialization.Contains("йога")) ?? trainers[0];
+        var tFunc = trainers.FirstOrDefault(t => t.Specialization.Contains("Функциональный")) ?? trainers[0];
+        var tGym = trainers.FirstOrDefault(t => t.Specialization.Contains("Тренажерный")) ?? trainers[0];
+        var tPool = trainers.FirstOrDefault(t => t.Specialization.Contains("Бассейн")) ?? trainers[0];
+
+        var existing = _db.Sessions.ToList();
+
+        for (int dayOffset = 0; dayOffset < 7; dayOffset++)
+        {
+            var date = DateTime.Today.AddDays(dayOffset);
+            var dow = date.DayOfWeek;
+
+            if (dow is DayOfWeek.Monday or DayOfWeek.Wednesday or DayOfWeek.Friday or DayOfWeek.Sunday)
+                TryAddSlot(existing, yoga, tYoga, date.AddHours(9));
+            else
+                TryAddSlot(existing, pool, tPool, date.AddHours(9));
+
+            TryAddSlot(existing, gym, tGym, date.AddHours(11));
+            if (dow is DayOfWeek.Tuesday or DayOfWeek.Thursday or DayOfWeek.Saturday)
+                TryAddSlot(existing, func, tFunc, date.AddHours(11));
+
+            if (dow is DayOfWeek.Monday or DayOfWeek.Wednesday or DayOfWeek.Friday)
+                TryAddSlot(existing, pool, tPool, date.AddHours(15));
+            if (dow is DayOfWeek.Saturday or DayOfWeek.Sunday)
+                TryAddSlot(existing, volley, tVolley, date.AddHours(15));
+
+            if (dow is DayOfWeek.Tuesday or DayOfWeek.Thursday)
+                TryAddSlot(existing, yoga, tYoga, date.AddHours(18));
+            if (dow is DayOfWeek.Monday or DayOfWeek.Wednesday or DayOfWeek.Friday)
+                TryAddSlot(existing, func, tFunc, date.AddHours(18));
+
+            if (dow is DayOfWeek.Monday or DayOfWeek.Wednesday or DayOfWeek.Friday)
+                TryAddSlot(existing, volley, tVolley, date.AddHours(19).AddMinutes(30));
+            else
+                TryAddSlot(existing, gym, tGym, date.AddHours(19).AddMinutes(30));
+        }
+
+        _db.SaveChanges();
     }
+
+    private void TryAddSlot(List<TrainingSession> existing, WorkoutType workout, TrainerUser trainer, DateTime start)
+    {
+        if (start <= DateTime.Now) return;
+        if (existing.Any(s => s.WorkoutId == workout.Id && s.StartTime == start)) return;
+
+        var session = new TrainingSession
+        {
+            WorkoutId = workout.Id,
+            TrainerId = trainer.Id,
+            TrainerName = trainer.FullName,
+            HallId = workout.DefaultHallId,
+            StartTime = start
+        };
+        _db.Sessions.Add(session);
+        existing.Add(session);
+    }
+
+    public List<UserAccount> GetUsers() => _db.Users.ToList();
+    public UserAccount? GetUserById(int id) => _db.Users.FirstOrDefault(u => u.Id == id);
+    public List<WorkoutType> GetWorkoutTypes() => _db.WorkoutTypes.Include(w => w.Services).ToList();
+    public List<ServiceTariff> GetServices() => _db.Services.Include(s => s.IncludedWorkouts).ToList();
+    public List<Hall> GetHalls() => _db.Halls.Include(h => h.Inventory).ToList();
+
+    public List<SessionReview> GetApprovedReviews() =>
+        _db.Reviews.Where(r => r.IsApproved).OrderByDescending(r => r.CreatedAt).ToList();
+
+    public List<SessionReview> GetPendingReviews() =>
+        _db.Reviews.Where(r => !r.IsApproved).OrderByDescending(r => r.CreatedAt).ToList();
+
+    public List<ClientMembership> GetMemberships() =>
+        _db.Memberships.Include(m => m.Service).ThenInclude(s => s.IncludedWorkouts).ToList();
+
+    public List<TrainingSession> GetActiveSessions()
+    {
+        var now = DateTime.Now;
+        var expiredSessions = _db.Sessions
+            .Include(s => s.Workout)
+            .Include(s => s.Bookings)
+            .ToList()
+            .Where(s => s.EndTime < now)
+            .ToList();
+
+        if (expiredSessions.Any())
+        {
+            _db.Sessions.RemoveRange(expiredSessions);
+            _db.SaveChanges();
+        }
+
+        return _db.Sessions
+            .Include(s => s.Workout)
+            .Include(s => s.Hall).ThenInclude(h => h.Inventory)
+            .Include(s => s.Bookings)
+            .OrderBy(s => s.StartTime)
+            .ToList();
+    }
+
+    public UserAccount? Authenticate(string login, string password) =>
+        _db.Users.FirstOrDefault(u => u.Login.ToLower() == login.Trim().ToLower() && u.Password == password);
 
     public ClientUser RegisterClient(string fullName, string login, string password, string phone, string email, DateTime birthDate)
     {
         if (string.IsNullOrWhiteSpace(fullName) || string.IsNullOrWhiteSpace(login) || string.IsNullOrWhiteSpace(password))
             throw new ArgumentException("Заполните ФИО, логин и пароль.");
 
-        if (Users.Any(u => u.Login.Equals(login.Trim(), StringComparison.OrdinalIgnoreCase)))
+        if (_db.Users.Any(u => u.Login.ToLower() == login.Trim().ToLower()))
             throw new InvalidOperationException("Пользователь с таким логином уже существует.");
 
-        int nextId = Users.Max(u => u.Id) + 1;
-        var newClient = new ClientUser
+        var client = new ClientUser
         {
-            Id = nextId,
             FullName = fullName.Trim(),
             Login = login.Trim(),
             Password = password,
@@ -318,156 +445,317 @@ public class FitnessClubRepository
             Email = email?.Trim() ?? "",
             BirthDate = birthDate == default ? new DateTime(2000, 1, 1) : birthDate
         };
-        Users.Add(newClient);
-        return newClient;
+        _db.Clients.Add(client);
+        _db.SaveChanges();
+        return client;
+    }
+
+    public void CreateBaseTariff(string name, decimal price, int durationDays, int visitsIncluded, List<int> workoutIds)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new InvalidOperationException("Укажите название абонемента.");
+        if (workoutIds == null || !workoutIds.Any())
+            throw new InvalidOperationException("Выберите хотя бы одно направление.");
+
+        var workouts = _db.WorkoutTypes.Where(w => workoutIds.Contains(w.Id)).ToList();
+        _db.Services.Add(new ServiceTariff
+        {
+            Name = name.Trim(),
+            BasePrice = price,
+            DurationDays = durationDays,
+            VisitsIncluded = visitsIncluded,
+            IncludedWorkouts = workouts
+        });
+        _db.SaveChanges();
+    }
+
+    public void DeleteBaseTariff(int serviceId)
+    {
+        if (_db.Memberships.Any(m => m.ServiceId == serviceId))
+            throw new InvalidOperationException("Нельзя удалить тариф, по которому уже оформлены абонементы клиентов.");
+
+        var service = _db.Services.FirstOrDefault(s => s.Id == serviceId);
+        if (service != null)
+        {
+            _db.Services.Remove(service);
+            _db.SaveChanges();
+        }
     }
 
     public void SellMembership(int clientId, int serviceId)
     {
-        var client = Users.OfType<ClientUser>().FirstOrDefault(c => c.Id == clientId)
-            ?? throw new InvalidOperationException("Клиент не найден.");
-        var service = Services.FirstOrDefault(s => s.Id == serviceId)
-            ?? throw new InvalidOperationException("Услуга не найдена.");
+        var client = _db.Clients.FirstOrDefault(c => c.Id == clientId) ?? throw new InvalidOperationException("Клиент не найден.");
+        var service = _db.Services.FirstOrDefault(s => s.Id == serviceId) ?? throw new InvalidOperationException("Услуга не найдена.");
 
-        int nextId = Memberships.Count > 0 ? Memberships.Max(m => m.Id) + 1 : 1;
-        Memberships.Add(new ClientMembership
+        _db.Memberships.Add(new ClientMembership
         {
-            Id = nextId,
             ClientId = client.Id,
             ClientFullName = client.FullName,
-            Service = service,
+            ServiceId = service.Id,
             PurchaseDate = DateTime.Today,
             ExpirationDate = DateTime.Today.AddDays(service.DurationDays),
             RemainingVisits = service.VisitsIncluded
         });
+        _db.SaveChanges();
+    }
+
+    public (string TariffName, decimal Price, bool IsExisting) SellCustomOrMatchedMembership(
+        int clientId, List<int> workoutIds, int durationDays, int visitsIncluded)
+    {
+        if (workoutIds == null || !workoutIds.Any())
+            throw new InvalidOperationException("Выберите хотя бы одно направление тренировок.");
+
+        var client = _db.Clients.FirstOrDefault(c => c.Id == clientId)
+            ?? throw new InvalidOperationException("Клиент не найден.");
+
+        var selectedIds = workoutIds.Distinct().OrderBy(x => x).ToList();
+        var allStandardServices = _db.Services
+            .Include(s => s.IncludedWorkouts)
+            .Where(s => !s.Name.StartsWith("Уникальный"))
+            .ToList();
+
+        var matchedService = allStandardServices.FirstOrDefault(s =>
+            s.DurationDays == durationDays &&
+            s.VisitsIncluded == visitsIncluded &&
+            s.IncludedWorkouts.Select(w => w.Id).OrderBy(x => x).SequenceEqual(selectedIds));
+
+        if (matchedService != null)
+        {
+            _db.Memberships.Add(new ClientMembership
+            {
+                ClientId = client.Id,
+                ClientFullName = client.FullName,
+                ServiceId = matchedService.Id,
+                PurchaseDate = DateTime.Today,
+                ExpirationDate = DateTime.Today.AddDays(matchedService.DurationDays),
+                RemainingVisits = matchedService.VisitsIncluded
+            });
+            _db.SaveChanges();
+            return (matchedService.Name, matchedService.BasePrice, true);
+        }
+
+        decimal durationBonus = durationDays switch
+        {
+            <= 30 => 0m,
+            <= 90 => 600m,
+            _ => 1200m
+        };
+        decimal calculatedPrice = (visitsIncluded * 260m) + (selectedIds.Count * 350m) + durationBonus;
+
+        var selectedWorkouts = _db.WorkoutTypes.Where(w => selectedIds.Contains(w.Id)).ToList();
+        string uniqueName = $"Уникальный ({string.Join(" + ", selectedWorkouts.Select(w => w.Name.Split(' ')[0]))})";
+
+        var customService = new ServiceTariff
+        {
+            Name = uniqueName,
+            BasePrice = calculatedPrice,
+            DurationDays = durationDays,
+            VisitsIncluded = visitsIncluded,
+            IncludedWorkouts = selectedWorkouts
+        };
+        _db.Services.Add(customService);
+        _db.SaveChanges();
+
+        _db.Memberships.Add(new ClientMembership
+        {
+            ClientId = client.Id,
+            ClientFullName = client.FullName,
+            ServiceId = customService.Id,
+            PurchaseDate = DateTime.Today,
+            ExpirationDate = DateTime.Today.AddDays(durationDays),
+            RemainingVisits = visitsIncluded
+        });
+        _db.SaveChanges();
+
+        return (customService.Name, calculatedPrice, false);
+    }
+
+    public void ToggleFreeze(int membershipId)
+    {
+        var m = _db.Memberships.FirstOrDefault(x => x.Id == membershipId) ?? throw new InvalidOperationException("Абонемент не найден.");
+        if (m.IsBlocked)
+            throw new InvalidOperationException("Нельзя заморозить заблокированный абонемент.");
+        m.IsFrozen = !m.IsFrozen;
+        _db.SaveChanges();
+    }
+
+    public void ToggleBlockMembership(int membershipId, string? reason)
+    {
+        var m = _db.Memberships.FirstOrDefault(x => x.Id == membershipId) ?? throw new InvalidOperationException("Абонемент не найден.");
+        m.IsBlocked = !m.IsBlocked;
+        m.BlockReason = m.IsBlocked
+            ? (string.IsNullOrWhiteSpace(reason) ? "Передача третьим лицам / нарушение правил" : reason.Trim())
+            : null;
+        _db.SaveChanges();
+    }
+
+    public void ExtendMembershipCustom(int membershipId, int extraMonths, int extraVisits)
+    {
+        if (extraMonths <= 0 && extraVisits <= 0)
+            throw new InvalidOperationException("Укажите количество месяцев или дополнительных посещений.");
+
+        var m = _db.Memberships.FirstOrDefault(x => x.Id == membershipId)
+            ?? throw new InvalidOperationException("Абонемент не найден.");
+        m.Extend(extraMonths, extraVisits);
+        _db.SaveChanges();
     }
 
     public void BookSeat(int clientId, int sessionId, int seatNumber)
     {
-        var session = Sessions.FirstOrDefault(s => s.Id == sessionId)
-            ?? throw new InvalidOperationException("Сеанс не найден.");
+        var session = _db.Sessions
+            .Include(s => s.Hall)
+            .Include(s => s.Workout)
+            .Include(s => s.Bookings)
+            .FirstOrDefault(s => s.Id == sessionId) ?? throw new InvalidOperationException("Сеанс не найден.");
 
         if (seatNumber < 1 || seatNumber > session.Hall.Capacity)
-            throw new InvalidOperationException("Выбран некорректный номер места.");
-
-        if (session.SeatBookings.ContainsKey(seatNumber))
+            throw new InvalidOperationException("Некорректный номер места.");
+        if (session.Bookings.Any(b => b.SeatNumber == seatNumber))
             throw new InvalidOperationException($"Место №{seatNumber} уже занято.");
-
-        if (session.SeatBookings.Values.Any(b => b.ClientId == clientId))
+        if (session.Bookings.Any(b => b.ClientId == clientId))
             throw new InvalidOperationException("Вы уже записаны на этот сеанс.");
 
-        // Ищем активный абонемент клиента, который покрывает этот тип занятия
-        var clientMemberships = Memberships.Where(m => m.ClientId == clientId).ToList();
-        if (!clientMemberships.Any())
-            throw new InvalidOperationException("У вас нет оформленного абонемента. Обратитесь к администратору или оформите абонемент в личном кабинете.");
-
-        var validMembership = clientMemberships.FirstOrDefault(m =>
-            !m.IsFrozen &&
-            !m.IsExpired &&
-            m.RemainingVisits > 0 &&
-            m.Service.IncludedWorkouts.Any(w => w.Id == session.Workout.Id));
+        var validMembership = _db.Memberships
+            .Include(m => m.Service).ThenInclude(s => s.IncludedWorkouts)
+            .Where(m => m.ClientId == clientId)
+            .ToList()
+            .FirstOrDefault(m => !m.IsBlocked && !m.IsFrozen && !m.IsExpired && m.RemainingVisits > 0 &&
+                                 m.Service.IncludedWorkouts.Any(w => w.Id == session.WorkoutId));
 
         if (validMembership == null)
-            throw new InvalidOperationException($"Нет подходящего активного абонемента для направления «{session.Workout.Name}» (проверьте срок, заморозку и список услуг тарифа).");
+            throw new InvalidOperationException($"Нет подходящего активного абонемента для направления «{session.Workout.Name}».");
 
-        session.SeatBookings[seatNumber] = new VisitRecord
+        session.Bookings.Add(new VisitRecord
         {
-            Id = _nextVisitId++,
             SessionId = session.Id,
             MembershipId = validMembership.Id,
             ClientId = clientId,
             ClientFullName = validMembership.ClientFullName,
             SeatNumber = seatNumber,
             Status = "Записан"
-        };
+        });
+        _db.SaveChanges();
+    }
+
+    public void CancelSeatBooking(int sessionId, int seatNumber, UserAccount requester)
+    {
+        var session = _db.Sessions.Include(s => s.Bookings).FirstOrDefault(s => s.Id == sessionId)
+            ?? throw new InvalidOperationException("Сеанс не найден.");
+        var booking = session.Bookings.FirstOrDefault(b => b.SeatNumber == seatNumber)
+            ?? throw new InvalidOperationException("Бронь на данное место не найдена.");
+
+        if (requester is ClientUser && booking.ClientId != requester.Id)
+            throw new InvalidOperationException("Вы можете отменять только свою бронь.");
+
+        if (booking.Status != "Записан")
+            throw new InvalidOperationException("Нельзя отменить запись, по которой уже закрыта ведомость.");
+
+        session.Bookings.Remove(booking);
+        _db.SaveChanges();
     }
 
     public void MarkAttendance(int sessionId, int seatNumber, bool isPresent)
     {
-        var session = Sessions.FirstOrDefault(s => s.Id == sessionId)
+        var session = _db.Sessions.Include(s => s.Bookings).FirstOrDefault(s => s.Id == sessionId)
             ?? throw new InvalidOperationException("Сеанс не найден.");
-
-        if (!session.SeatBookings.TryGetValue(seatNumber, out var record))
-            throw new InvalidOperationException("Запись на указанное место не найдена.");
+        var record = session.Bookings.FirstOrDefault(b => b.SeatNumber == seatNumber)
+            ?? throw new InvalidOperationException("Запись на указанное место не найдена.");
 
         if (record.Status == "Присутствовал")
-            throw new InvalidOperationException("Посещение уже отмечено ранее.");
+            throw new InvalidOperationException("Посещение уже отмечено.");
 
         if (isPresent)
         {
-            var membership = Memberships.FirstOrDefault(m => m.Id == record.MembershipId);
-            if (membership != null)
-            {
-                membership.DeductVisit();
-            }
+            var membership = _db.Memberships.FirstOrDefault(m => m.Id == record.MembershipId);
+            membership?.DeductVisit();
             record.Status = "Присутствовал";
         }
         else
         {
             record.Status = "Не явился";
         }
+        _db.SaveChanges();
     }
 
-    public void AddReview(int clientId, int sessionId, int rating, string comment)
+    public void AddReviewForModeration(int clientId, string workoutTitle, int rating, string comment)
     {
-        var client = Users.FirstOrDefault(u => u.Id == clientId)
-            ?? throw new InvalidOperationException("Пользователь не найден.");
-        var session = Sessions.FirstOrDefault(s => s.Id == sessionId)
-            ?? throw new InvalidOperationException("Сеанс не найден.");
+        var user = _db.Users.FirstOrDefault(u => u.Id == clientId) ?? throw new InvalidOperationException("Пользователь не найден.");
 
-        if (rating < 1 || rating > 5)
-            throw new ArgumentException("Оценка должна быть от 1 до 5.");
-
-        int nextId = Reviews.Count > 0 ? Reviews.Max(r => r.Id) + 1 : 1;
-        Reviews.Add(new SessionReview
+        _db.Reviews.Add(new SessionReview
         {
-            Id = nextId,
-            ClientId = client.Id,
-            ClientFullName = client.FullName,
-            SessionId = session.Id,
-            WorkoutTitle = session.Workout.Name,
-            Rating = rating,
-            Comment = string.IsNullOrWhiteSpace(comment) ? "Без комментария" : comment.Trim()
+            ClientId = user.Id,
+            ClientFullName = user.FullName,
+            SessionId = 0,
+            WorkoutTitle = workoutTitle,
+            Rating = Math.Clamp(rating, 1, 5),
+            Comment = string.IsNullOrWhiteSpace(comment) ? "Без комментария" : comment.Trim(),
+            IsApproved = false
         });
+        _db.SaveChanges();
     }
 
-    public void AddHall(string name, int rows, int seatsPerRow, string inventoryName, int inventoryQty)
+    public void ApproveReview(int reviewId)
     {
-        if (string.IsNullOrWhiteSpace(name) || rows <= 0 || seatsPerRow <= 0)
-            throw new ArgumentException("Укажите корректное название зала и размер сетки мест.");
+        var rev = _db.Reviews.FirstOrDefault(r => r.Id == reviewId);
+        if (rev != null)
+        {
+            rev.IsApproved = true;
+            _db.SaveChanges();
+        }
+    }
 
-        int nextId = Halls.Count > 0 ? Halls.Max(h => h.Id) + 1 : 1;
+    public void DeleteReview(int reviewId)
+    {
+        var rev = _db.Reviews.FirstOrDefault(r => r.Id == reviewId);
+        if (rev != null)
+        {
+            _db.Reviews.Remove(rev);
+            _db.SaveChanges();
+        }
+    }
+
+    public void AddHall(string name, string description, int rows, int seatsPerRow, string inventoryName, int inventoryQty)
+    {
         var hall = new Hall
         {
-            Id = nextId,
             Name = name.Trim(),
+            Description = string.IsNullOrWhiteSpace(description) ? "Тренировочный зал фитнес-клуба" : description.Trim(),
             Rows = rows,
             SeatsPerRow = seatsPerRow
         };
-
         if (!string.IsNullOrWhiteSpace(inventoryName) && inventoryQty > 0)
         {
-            hall.Inventory.Add(new InventoryItem { Id = 1, Name = inventoryName.Trim(), Quantity = inventoryQty });
+            hall.Inventory.Add(new InventoryItem { Name = inventoryName.Trim(), Quantity = inventoryQty });
         }
-
-        Halls.Add(hall);
+        _db.Halls.Add(hall);
+        _db.SaveChanges();
     }
 
-    public void AddSession(int workoutId, int trainerId, int hallId, DateTime startTime)
+    public void AddSessionForWorkout(int workoutId, int trainerId, DateTime startTime)
     {
-        var workout = WorkoutTypes.FirstOrDefault(w => w.Id == workoutId) ?? throw new InvalidOperationException("Тип занятия не найден.");
-        var trainer = Users.OfType<TrainerUser>().FirstOrDefault(t => t.Id == trainerId) ?? throw new InvalidOperationException("Тренер не найден.");
-        var hall = Halls.FirstOrDefault(h => h.Id == hallId) ?? throw new InvalidOperationException("Зал не найден.");
+        var workout = _db.WorkoutTypes.FirstOrDefault(w => w.Id == workoutId) ?? throw new InvalidOperationException("Направление не найдено.");
+        var trainer = _db.Trainers.FirstOrDefault(t => t.Id == trainerId) ?? throw new InvalidOperationException("Тренер не найден.");
 
-        int nextId = Sessions.Count > 0 ? Sessions.Max(s => s.Id) + 1 : 1;
-        Sessions.Add(new TrainingSession
+        int hallId = workout.DefaultHallId > 0 ? workout.DefaultHallId : _db.Halls.First().Id;
+
+        _db.Sessions.Add(new TrainingSession
         {
-            Id = nextId,
-            Workout = workout,
+            WorkoutId = workout.Id,
             TrainerId = trainer.Id,
             TrainerName = trainer.FullName,
-            Hall = hall,
-            StartTime = startTime == default ? DateTime.Today.AddDays(1).AddHours(17) : startTime
+            HallId = hallId,
+            StartTime = startTime == default ? DateTime.Now.AddHours(4) : startTime
         });
+        _db.SaveChanges();
+    }
+
+    public void DeleteSession(int sessionId)
+    {
+        var session = _db.Sessions.Include(s => s.Bookings).FirstOrDefault(s => s.Id == sessionId);
+        if (session != null)
+        {
+            _db.Sessions.Remove(session);
+            _db.SaveChanges();
+        }
     }
 }

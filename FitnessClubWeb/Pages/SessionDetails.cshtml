@@ -1,0 +1,284 @@
+﻿@page
+@using FitnessClubWeb.Models
+@model SessionDetailsModel
+@{
+    ViewData["Title"] = Model.SelectedWorkout?.Name ?? "Выбор места";
+    bool isTrainerOrAdmin = Model.CurrentUser is TrainerUser || Model.CurrentUser is AdministratorUser;
+}
+
+<section class="bg-hall-schedule py-5">
+    <div class="container">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+            <div>
+                <div class="small text-uppercase" style="color: var(--accent-orange); letter-spacing: 2px;">
+                    Шаг 2 из 2 — Выбор даты, времени и места
+                </div>
+                <h2 class="text-uppercase fw-bold m-0">@Model.SelectedWorkout!.Name</h2>
+            </div>
+            <a asp-page="/Schedule" class="btn-brown-outline text-decoration-none">← Назад к расписанию</a>
+        </div>
+
+        @if (!string.IsNullOrEmpty(Model.Message))
+        {
+            <div class="alert mb-4" style="background: rgba(34, 23, 17, 0.85); color: #f7efe9; border-radius: 10px;">
+                @Model.Message
+            </div>
+        }
+
+        @if (Model.CurrentUser is AdministratorUser)
+        {
+            <div class="club-card mb-4">
+                <div class="club-card-header">
+                    <span>Добавить сеанс для «@Model.SelectedWorkout.Name»</span>
+                    <span class="small" style="color: var(--accent-orange);">Зал закреплен за направлением автоматически</span>
+                </div>
+                <div class="club-card-body">
+                    <form method="post" asp-page-handler="AddSessionHere" class="row g-2">
+                        <input type="hidden" name="workoutId" value="@Model.SelectedWorkout.Id" />
+                        <div class="col-md-5">
+                            <select name="trainerId" class="form-select">
+                                @foreach (var t in Model.AllTrainers)
+                                {
+                                    <option value="@t.Id">@t.FullName (@t.Specialization)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <input type="datetime-local" name="startTime" class="form-control" value="@DateTime.Now.AddHours(4).ToString("yyyy-MM-ddTHH:mm")" required />
+                        </div>
+                        <div class="col-md-3">
+                            <button type="submit" class="btn-orange w-100">Добавить в расписание</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        }
+
+        <div class="mb-4 small">
+            <span class="legend-square" style="background: var(--seat-free);"></span> Свободно &nbsp;&nbsp;
+            <span class="legend-square" style="background: var(--seat-busy);"></span> Занято &nbsp;&nbsp;
+            <span class="legend-square" style="background: var(--seat-mine);"></span> Ваше место (нажмите для отмены)
+        </div>
+
+        @if (!Model.MatchingSessions.Any())
+        {
+            <div class="club-card mb-4">
+                <div class="club-card-body text-center py-4">
+                    <h5 class="text-uppercase mb-2">Актуальных сеансов по направлению «@Model.SelectedWorkout.Name» пока нет</h5>
+                    <p class="small text-muted mb-0">Администратор скоро добавит новые тренировки в расписание.</p>
+                </div>
+            </div>
+        }
+
+        @foreach (var session in Model.MatchingSessions)
+        {
+            <div class="club-card mb-4">
+                <div class="club-card-header">
+                    <span>@session.StartTime.ToString("dd.MM.yyyy (dddd) HH:mm") — @session.Hall.Name</span>
+                    <div class="d-flex align-items-center gap-3">
+                        <span style="color: var(--accent-orange);">
+                            Свободно @session.FreeSpots из @session.Hall.Capacity
+                        </span>
+                        @if (Model.CurrentUser is AdministratorUser)
+                        {
+                            <form method="post" asp-page-handler="DeleteSession" class="m-0">
+                                <input type="hidden" name="workoutId" value="@Model.SelectedWorkout.Id" />
+                                <input type="hidden" name="sessionId" value="@session.Id" />
+                                <button type="submit" class="btn-brown-outline py-1 px-2">Удалить сеанс</button>
+                            </form>
+                        }
+                    </div>
+                </div>
+                <div class="club-card-body">
+                    <div class="row g-4 align-items-start">
+                        <div class="col-lg-5">
+                            <img src="@session.Hall.ImagePath" alt="@session.Hall.Name" class="hall-preview-img mb-3" />
+                            <h5 class="text-uppercase fw-bold mb-1">@session.Hall.Name</h5>
+                            <p class="small mb-2" style="color: var(--text-muted);">@session.Hall.Description</p>
+                            <div class="small mb-1"><strong>Тренер:</strong> @session.TrainerName</div>
+                            <div class="small mb-2">
+                                <strong>Вместимость:</strong> всего @session.Hall.Capacity мест / осталось @session.FreeSpots
+                            </div>
+                            @if (session.Hall.Inventory.Any())
+                            {
+                                <div class="small p-2" style="background: rgba(8, 6, 4, 0.6); border-radius: 8px;">
+                                    <strong>Оснащение:</strong>
+                                    @string.Join(", ", session.Hall.Inventory.Select(i => $"{i.Name} ({i.Quantity} шт.)"))
+                                </div>
+                            }
+                        </div>
+
+                        <div class="col-lg-7">
+                            <div class="hall-map-wrapper mb-3">
+                                <div class="hall-front-line"></div>
+                                <div class="hall-front-label">Зона тренера / Зеркала</div>
+
+                                @{
+                                    int seatNumber = 1;
+                                }
+                                @for (int r = 1; r <= session.Hall.Rows; r++)
+                                {
+                                    <div class="seat-row">
+                                        <span class="seat-row-label">Ряд @r</span>
+                                        @for (int s = 1; s <= session.Hall.SeatsPerRow; s++)
+                                        {
+                                            int currentSeat = seatNumber++;
+                                            var booking = session.Bookings.FirstOrDefault(b => b.SeatNumber == currentSeat);
+                                            bool isMine = booking != null && Model.CurrentUser != null && booking.ClientId == Model.CurrentUser.Id;
+
+                                            if (isMine)
+                                            {
+                                                <form method="post" asp-page-handler="CancelSeat" class="d-inline m-0">
+                                                    <input type="hidden" name="workoutId" value="@Model.SelectedWorkout.Id" />
+                                                    <input type="hidden" name="sessionId" value="@session.Id" />
+                                                    <input type="hidden" name="seatNumber" value="@currentSeat" />
+                                                    <button type="submit" class="seat-box seat-mine" title="Ваше место №@currentSeat — нажмите, чтобы отменить бронь">
+                                                        @currentSeat
+                                                    </button>
+                                                </form>
+                                            }
+                                            else if (booking != null)
+                                            {
+                                                string titleText = isTrainerOrAdmin
+                                                ? $"Место №{currentSeat}: {booking.ClientFullName} ({booking.Status})"
+                                                : $"Место №{currentSeat} занято";
+                                                <button type="button" class="seat-box seat-busy" title="@titleText" disabled>
+                                                    @currentSeat
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                <form method="post" asp-page-handler="BookSeat" class="d-inline m-0">
+                                                    <input type="hidden" name="workoutId" value="@Model.SelectedWorkout.Id" />
+                                                    <input type="hidden" name="sessionId" value="@session.Id" />
+                                                    <input type="hidden" name="seatNumber" value="@currentSeat" />
+                                                    <button type="submit" class="seat-box seat-free" title="Занять место №@currentSeat">
+                                                        @currentSeat
+                                                    </button>
+                                                </form>
+                                            }
+                                        }
+                                    </div>
+                                }
+                            </div>
+
+                            @if (isTrainerOrAdmin)
+                            {
+                                <div class="p-3" style="background: rgba(8, 6, 4, 0.65); border-radius: 10px;">
+                                    <div class="small text-uppercase fw-bold mb-2" style="color: var(--accent-orange);">
+                                        Ведомость рассадки в зале
+                                    </div>
+                                    @if (session.Bookings.Any())
+                                    {
+                                        <table class="table-club">
+                                            <thead>
+                                                <tr>
+                                                    <th>Место</th>
+                                                    <th>Клиент</th>
+                                                    <th>Статус</th>
+                                                    <th>Действия</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach (var b in session.Bookings.OrderBy(x => x.SeatNumber))
+                                                {
+                                                    <tr>
+                                                        <td><strong>№@b.SeatNumber</strong></td>
+                                                        <td>@b.ClientFullName</td>
+                                                        <td>@b.Status</td>
+                                                        <td>
+                                                            @if (b.Status == "Записан")
+                                                            {
+                                                                <form method="post" asp-page-handler="MarkAttendance" class="d-inline">
+                                                                    <input type="hidden" name="workoutId" value="@Model.SelectedWorkout.Id" />
+                                                                    <input type="hidden" name="sessionId" value="@session.Id" />
+                                                                    <input type="hidden" name="seatNumber" value="@b.SeatNumber" />
+                                                                    <input type="hidden" name="isPresent" value="true" />
+                                                                    <button type="submit" class="btn-orange py-1 px-2">Был (-1)</button>
+                                                                </form>
+                                                                <form method="post" asp-page-handler="MarkAttendance" class="d-inline">
+                                                                    <input type="hidden" name="workoutId" value="@Model.SelectedWorkout.Id" />
+                                                                    <input type="hidden" name="sessionId" value="@session.Id" />
+                                                                    <input type="hidden" name="seatNumber" value="@b.SeatNumber" />
+                                                                    <input type="hidden" name="isPresent" value="false" />
+                                                                    <button type="submit" class="btn-brown-outline py-1 px-2">Не явился</button>
+                                                                </form>
+                                                                <form method="post" asp-page-handler="CancelSeat" class="d-inline">
+                                                                    <input type="hidden" name="workoutId" value="@Model.SelectedWorkout.Id" />
+                                                                    <input type="hidden" name="sessionId" value="@session.Id" />
+                                                                    <input type="hidden" name="seatNumber" value="@b.SeatNumber" />
+                                                                    <button type="submit" class="btn-brown-outline py-1 px-2">Снять бронь</button>
+                                                                </form>
+                                                            }
+                                                            else
+                                                            {
+                                                                <span class="small text-muted">Закрыто</span>
+                                                            }
+                                                        </td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    }
+                                    else
+                                    {
+                                        <div class="small text-muted">На этот сеанс пока нет записей.</div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <div class="club-card mt-4">
+            <div class="club-card-header">
+                <span>Отзывы о направлении «@Model.SelectedWorkout.Name»</span>
+                <a asp-page="/Reviews" asp-route-workoutFilter="@Model.SelectedWorkout.Name" class="small text-decoration-none" style="color: var(--accent-orange);">Все отзывы услуги →</a>
+            </div>
+            <div class="club-card-body">
+                @if (Model.CurrentUser is ClientUser)
+                {
+                    <form method="post" asp-page-handler="AddReviewHere" class="row g-2 mb-4">
+                        <input type="hidden" name="workoutId" value="@Model.SelectedWorkout.Id" />
+                        <input type="hidden" name="workoutTitle" value="@Model.SelectedWorkout.Name" />
+                        <div class="col-md-2">
+                            <select name="rating" class="form-select">
+                                <option value="5">Оценка: 5</option>
+                                <option value="4">Оценка: 4</option>
+                                <option value="3">Оценка: 3</option>
+                                <option value="2">Оценка: 2</option>
+                                <option value="1">Оценка: 1</option>
+                            </select>
+                        </div>
+                        <div class="col-md-8">
+                            <input type="text" name="comment" class="form-control" placeholder="Ваш отзыв появится после проверки администратором..." required />
+                        </div>
+                        <div class="col-md-2">
+                            <button type="submit" class="btn-orange w-100">Отправить</button>
+                        </div>
+                    </form>
+                }
+
+                @if (Model.WorkoutReviews.Any())
+                {
+                    @foreach (var rev in Model.WorkoutReviews)
+                    {
+                        <div class="p-3 mb-2" style="background: rgba(8, 6, 4, 0.55); border-radius: 10px;">
+                            <div class="d-flex justify-content-between mb-1">
+                                <strong>@rev.ClientFullName</strong>
+                                <span style="color: var(--accent-orange);">★ @rev.Rating / 5</span>
+                            </div>
+                            <div class="small" style="color: var(--text-muted);">@rev.Comment</div>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <div class="small text-muted">Пока нет опубликованных отзывов для этого направления.</div>
+                }
+            </div>
+        </div>
+    </div>
+</section>

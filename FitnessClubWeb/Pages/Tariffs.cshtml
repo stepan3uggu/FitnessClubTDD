@@ -1,0 +1,178 @@
+﻿@page
+@using FitnessClubWeb.Models
+@model TariffsModel
+@{
+    ViewData["Title"] = "Услуги и цены";
+}
+
+<section class="services-fade-from-black py-5">
+    <div class="container">
+        @if (!string.IsNullOrEmpty(Model.Message))
+        {
+            <div class="alert mb-4" style="background: rgba(34, 23, 17, 0.88); color: #f7efe9; border-radius: 10px;">
+                @Model.Message
+            </div>
+        }
+
+        <!-- 1. БАЗОВЫЕ АБОНЕМЕНТЫ КЛУБА -->
+        <div class="small text-uppercase mb-1" style="color: var(--accent-orange); letter-spacing: 2px;">
+            Готовые пакеты
+        </div>
+        <h2 class="text-uppercase fw-bold mb-4">Базовые абонементы клуба</h2>
+
+        <div class="row g-4 mb-5">
+            @foreach (var service in Model.StandardServices)
+            {
+                <div class="col-md-4">
+                    <div class="club-card h-100 mb-0 d-flex flex-column justify-content-between">
+                        <div>
+                            <div class="club-card-header">
+                                <span>@service.Name</span>
+                            </div>
+                            <div class="club-card-body">
+                                <div class="fs-3 fw-bold mb-2" style="color: var(--accent-orange);">
+                                    @service.BasePrice.ToString("N0") ₽
+                                    <span class="fs-6 fw-normal" style="color: var(--text-muted);">/ @service.DurationDays дн.</span>
+                                </div>
+                                <div class="small mb-3">
+                                    Количество посещений: <strong>@service.VisitsIncluded</strong>
+                                </div>
+                                <ul class="small ps-3 mb-0">
+                                    @foreach (var w in service.IncludedWorkouts)
+                                    {
+                                        <li class="mb-1">@w.Name (@w.DurationMinutes мин.)</li>
+                                    }
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="p-3 pt-0">
+                            @if (Model.CurrentUser is ClientUser)
+                            {
+                                <form method="post" asp-page-handler="Buy" class="m-0">
+                                    <input type="hidden" name="serviceId" value="@service.Id" />
+                                    <button type="submit" class="btn-orange w-100">Оформить абонемент</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <a asp-page="/Auth" class="btn-brown-outline w-100 text-center text-decoration-none">
+                                    Войти для оформления
+                                </a>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <!-- 2. КОНСТРУКТОР УНИКАЛЬНОГО АБОНЕМЕНТА -->
+        <div class="club-card">
+            <div class="club-card-header">
+                <span>Конструктор индивидуального абонемента</span>
+                <span class="small" style="color: var(--accent-orange);">Автоматический подбор тарифа и цены</span>
+            </div>
+            <div class="club-card-body">
+                <form method="post" asp-page-handler="BuyCustom">
+                    <div class="row g-4 align-items-center">
+                        <div class="col-lg-5">
+                            <div class="small text-uppercase fw-bold mb-2" style="color: var(--text-muted);">
+                                1. Выберите нужные направления:
+                            </div>
+                            <div class="d-flex flex-column gap-2">
+                                @foreach (var w in Model.AllWorkouts)
+                                {
+                                    <label class="d-flex align-items-center gap-2 p-2" style="background: rgba(8, 6, 4, 0.55); border-radius: 8px; cursor: pointer;">
+                                        <input type="checkbox" name="selectedWorkoutIds" value="@w.Id" class="form-check-input m-0 workout-checkbox" onchange="recalculateTariff()" @(w.Id == 1 ? "checked" : "") />
+                                        <span>@w.Name</span>
+                                    </label>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="col-lg-3">
+                            <div class="mb-3">
+                                <label class="small text-uppercase fw-bold mb-1" style="color: var(--text-muted);">2. Срок действия</label>
+                                <select name="durationDays" id="customDuration" class="form-select" onchange="recalculateTariff()">
+                                    <option value="30" selected>30 дней (1 месяц)</option>
+                                    <option value="90">90 дней (3 месяца)</option>
+                                    <option value="180">180 дней (6 месяцев)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="small text-uppercase fw-bold mb-1" style="color: var(--text-muted);">3. Количество занятий</label>
+                                <select name="visitsIncluded" id="customVisits" class="form-select" onchange="recalculateTariff()">
+                                    <option value="8" selected>8 посещений</option>
+                                    <option value="12">12 посещений</option>
+                                    <option value="16">16 посещений</option>
+                                    <option value="24">24 посещения</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-4">
+                            <div class="stat-tile text-center">
+                                <div class="small text-uppercase mb-1" style="color: var(--text-muted);">Итоговый тариф</div>
+                                <div id="previewTariffName" class="fw-bold mb-2" style="color: var(--accent-orange); font-size: 1.05rem;">
+                                    Уникальный
+                                </div>
+                                <div id="previewTariffPrice" class="fs-2 fw-bold mb-3">
+                                    2 430 ₽
+                                </div>
+
+                                @if (Model.CurrentUser is ClientUser)
+                                {
+                                    <button type="submit" class="btn-orange w-100">Оформить этот абонемент</button>
+                                }
+                                else
+                                {
+                                    <a asp-page="/Auth" class="btn-brown-outline w-100 text-decoration-none">Войти для оформления</a>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+
+<div id="tariffsData" data-json="@Model.StandardServicesJson" hidden></div>
+<script>
+    const standardTariffs = JSON.parse(document.getElementById('tariffsData').dataset.json || '[]');
+
+    function recalculateTariff() {
+        const checked = Array.from(document.querySelectorAll('.workout-checkbox:checked'))
+            .map(cb => parseInt(cb.value))
+            .sort((a, b) => a - b);
+
+        const days = parseInt(document.getElementById('customDuration').value);
+        const visits = parseInt(document.getElementById('customVisits').value);
+        const nameEl = document.getElementById('previewTariffName');
+        const priceEl = document.getElementById('previewTariffPrice');
+
+        if (checked.length === 0) {
+            nameEl.innerText = "Выберите хотя бы 1 направление";
+            priceEl.innerText = "0 ₽";
+            return;
+        }
+
+        const matched = standardTariffs.find(t =>
+            t.days === days &&
+            t.visits === visits &&
+            t.workoutIds.length === checked.length &&
+            t.workoutIds.every((val, idx) => val === checked[idx])
+        );
+
+        if (matched) {
+            nameEl.innerText = "Базовый тариф: " + matched.name;
+            priceEl.innerText = matched.price.toLocaleString('ru-RU') + " ₽";
+        } else {
+            const durationBonus = days <= 30 ? 0 : (days <= 90 ? 600 : 1200);
+            const price = (visits * 260) + (checked.length * 350) + durationBonus;
+            nameEl.innerText = "Уникальный (Индивидуальный набор)";
+            priceEl.innerText = price.toLocaleString('ru-RU') + " ₽";
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', recalculateTariff);
+</script>

@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] — Фитнес-клуб</title>
+    <title>@ViewData["Title"] — IRON CLUB</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
@@ -15,23 +15,32 @@
     }
 
     <header class="club-navbar">
-        <div class="container d-flex flex-wrap justify-content-between align-items-center">
-            <a class="club-brand" asp-page="/Index"><span>IRON</span>CLUB // ИС ФИТНЕС-КЛУБ</a>
+        <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <a class="club-brand" asp-page="/Index">
+                <span class="brand-iron">IRON</span><span class="brand-metal">CLUB // ФИТНЕС-КЛУБ</span>
+            </a>
 
-            <nav class="d-flex align-items-center gap-3">
-                <a class="text-decoration-none text-light small text-uppercase" asp-page="/Index">Главная и расписание</a>
+            <nav class="d-flex flex-wrap align-items-center gap-3">
+                <a class="nav-link-club" asp-page="/Index">Главная</a>
+                <a class="nav-link-club" asp-page="/Schedule">Расписание и залы</a>
+                @if (userRole != "Тренер" && userRole != "Администратор")
+                {
+                    <a class="nav-link-club" asp-page="/Tariffs">Услуги и цены</a>
+                }
+                <a class="nav-link-club" asp-page="/Reviews">Отзывы</a>
+
                 @if (!string.IsNullOrEmpty(userName))
                 {
                     <a class="btn-orange text-decoration-none" asp-page="/Cabinet">
-                        Кабинет (@userRole: @userName)
+                        Кабинет (@userRole)
                     </a>
-                    <form method="post" asp-page="/Index" asp-page-handler="Logout" class="m-0">
+                    <form method="post" asp-page="/Auth" asp-page-handler="Logout" class="m-0">
                         <button type="submit" class="btn-brown-outline">Выйти</button>
                     </form>
                 }
                 else
                 {
-                    <a class="btn-orange text-decoration-none" href="#auth-section">Вход / Регистрация</a>
+                    <a class="btn-orange text-decoration-none" asp-page="/Auth">Авторизоваться</a>
                 }
             </nav>
         </div>
@@ -41,10 +50,10 @@
         @RenderBody()
     </main>
 
-    <footer class="border-top py-3 mt-5" style="border-color: var(--border-brown) !important; background: #120c09;">
+    <footer class="py-4" style="background-color: #080604; border: none; box-shadow: none;">
         <div class="container d-flex justify-content-between small" style="color: var(--text-muted);">
-            <span>ИС «Фитнес-клуб» — Курсовой проект (ВлГУ, гр. ИСТ-124)</span>
-            <span>Архитектура: ASP.NET Core Razor Pages</span>
+            <span>ИС «Фитнес-клуб» — ВлГУ, гр. ИСТ-124</span>
+            <span>БД: SQLite (fitnessclub.db)</span>
         </div>
     </footer>
 

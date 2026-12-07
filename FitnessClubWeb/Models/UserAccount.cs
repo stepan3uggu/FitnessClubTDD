@@ -7,9 +7,6 @@ public enum UserRole
     Administrator
 }
 
-/// <summary>
-/// Базовый абстрактный класс «Пользователь» (инкапсулирует общие атрибуты).
-/// </summary>
 public abstract class UserAccount
 {
     public int Id { get; set; }

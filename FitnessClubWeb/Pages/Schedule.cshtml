@@ -1,0 +1,139 @@
+﻿@page
+@model ScheduleModel
+@{
+    ViewData["Title"] = "Расписание и залы";
+    var filteredSessions = Model.SelectedWorkoutFilter.HasValue
+        ? Model.Sessions.Where(s => s.WorkoutId == Model.SelectedWorkoutFilter.Value).ToList()
+        : Model.Sessions;
+}
+
+<section class="bg-hall-schedule py-5" style="min-height: 82vh;">
+    <div class="container">
+        <!-- БЛОК 1: ОБЩЕЕ НАГЛЯДНОЕ РАСПИСАНИЕ ЗАНЯТИЙ ПО ДНЯМ -->
+        <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3">
+            <div>
+                <div class="small text-uppercase mb-1" style="color: var(--accent-orange); letter-spacing: 2px;">
+                    Актуальная сетка тренировок
+                </div>
+                <h2 class="text-uppercase fw-bold m-0">Расписание занятий клуба</h2>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+                <a asp-page="/Schedule" class="@(Model.SelectedWorkoutFilter == null ? "btn-orange" : "btn-brown-outline") text-decoration-none">
+                    Все направления
+                </a>
+                @foreach (var w in Model.WorkoutTypes)
+                {
+                    <a asp-page="/Schedule" asp-route-workoutFilter="@w.Id"
+                       class="@(Model.SelectedWorkoutFilter == w.Id ? "btn-orange" : "btn-brown-outline") text-decoration-none">
+                        @w.Name.Split(' ')[0]
+                    </a>
+                }
+            </div>
+        </div>
+
+        <div class="club-card mb-5">
+            <div class="club-card-header">
+                <span>Ближайшие тренировки (@filteredSessions.Count)</span>
+                <span class="small" style="color: var(--accent-orange);">Нажмите «Выбрать место», чтобы открыть схему зала</span>
+            </div>
+            <div class="club-card-body">
+                @if (filteredSessions.Any())
+                {
+                    <div class="table-responsive">
+                        <table class="table-club">
+                            <thead>
+                                <tr>
+                                    <th>Дата и день</th>
+                                    <th>Время</th>
+                                    <th>Направление</th>
+                                    <th>Зал</th>
+                                    <th>Тренер</th>
+                                    <th>Свободно мест</th>
+                                    <th>Запись</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var s in filteredSessions)
+                                {
+                                    <tr>
+                                        <td>
+                                            <strong>@s.StartTime.ToString("dd.MM.yyyy")</strong>
+                                            <div class="small text-uppercase" style="color: var(--text-muted);">@s.StartTime.ToString("dddd")</div>
+                                        </td>
+                                        <td>
+                                            <strong style="color: var(--accent-orange);">@s.StartTime.ToString("HH:mm")</strong> – @s.EndTime.ToString("HH:mm")
+                                        </td>
+                                        <td><strong>@s.Workout.Name</strong></td>
+                                        <td>@s.Hall.Name</td>
+                                        <td>@s.TrainerName</td>
+                                        <td>
+                                            <strong style="color: var(--accent-orange);">@s.FreeSpots</strong> из @s.Hall.Capacity
+                                        </td>
+                                        <td>
+                                            <a asp-page="/SessionDetails" asp-route-workoutId="@s.WorkoutId" asp-route-sessionId="@s.Id"
+                                               class="btn-orange py-1 px-3 text-decoration-none">
+                                                Выбрать место →
+                                            </a>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <div class="text-muted">По выбранному фильтру пока нет запланированных тренировок.</div>
+                }
+            </div>
+        </div>
+
+        <!-- БЛОК 2: ОБЗОР ВСЕХ НАПРАВЛЕНИЙ И ЗАЛОВ -->
+        <div class="small text-uppercase mb-1" style="color: var(--accent-orange); letter-spacing: 2px;">
+            Направления клуба
+        </div>
+        <h3 class="text-uppercase fw-bold mb-4">Выбор по типу тренировки</h3>
+
+        <div class="row g-4">
+            @foreach (var w in Model.WorkoutTypes)
+            {
+                var sessionsForType = Model.Sessions.Where(s => s.WorkoutId == w.Id).ToList();
+                int totalFree = sessionsForType.Sum(s => s.FreeSpots);
+                var nextSession = sessionsForType.FirstOrDefault();
+                var reviewsForType = Model.Reviews.Where(r => r.WorkoutTitle == w.Name).ToList();
+                string ratingText = reviewsForType.Any()
+                ? $"★ {reviewsForType.Average(r => r.Rating):F1} ({reviewsForType.Count})"
+                : "★ Новый";
+
+                <div class="col-md-4">
+                    <div class="club-card h-100 mb-0 d-flex flex-column justify-content-between">
+                        <div>
+                            <img src="@w.ImagePath" alt="@w.Name" class="workout-card-img" />
+                            <div class="club-card-header">
+                                <span>@w.Name</span>
+                                <span style="color: var(--accent-orange);">@ratingText</span>
+                            </div>
+                            <div class="club-card-body">
+                                <p class="small mb-3" style="color: var(--text-muted);">@w.Description</p>
+                                <div class="small mb-1"><strong>Длительность:</strong> @w.DurationMinutes мин.</div>
+                                <div class="small mb-1"><strong>Категория:</strong> @w.AgeCategory</div>
+                                <div class="small">
+                                    <strong>Ближайшее:</strong>
+                                    @(nextSession != null
+                                                                    ? $"{nextSession.StartTime:dd.MM в HH:mm} (свободно {totalFree} мест)"
+                                                                    : "нет активных сеансов")
+                            </div>
+                        </div>
+                    </div>
+                    <div class="p-3 pt-0">
+                        <a asp-page="/SessionDetails" asp-route-workoutId="@w.Id" class="btn-orange w-100 text-center text-decoration-none">
+                            Выбрать зал и место →
+                        </a>
+                    </div>
+                </div>
+            </div>
+                        }
+        </div>
+    </div>
+</section>

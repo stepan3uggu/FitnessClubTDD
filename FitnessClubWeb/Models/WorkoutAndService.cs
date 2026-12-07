@@ -1,21 +1,18 @@
 ﻿namespace FitnessClubWeb.Models;
 
-/// <summary>
-/// Сущность «Тип занятия» (справочник направлений клуба).
-/// </summary>
 public class WorkoutType
 {
     public int Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
+    public string ImagePath { get; set; } = "/images/workout-yoga.jpg";
     public int DurationMinutes { get; set; } = 60;
     public string AgeCategory { get; set; } = "Взрослые (18+)";
+    public int DefaultHallId { get; set; }
+
+    public List<ServiceTariff> Services { get; set; } = new();
 }
 
-/// <summary>
-/// Сущность «Услуга» (базовая позиция прайс-листа).
-/// Агрегирует один или несколько типов занятий (1 -> 1..*).
-/// </summary>
 public class ServiceTariff
 {
     public int Id { get; set; }

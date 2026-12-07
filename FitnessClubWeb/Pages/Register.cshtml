@@ -1,0 +1,60 @@
+﻿@page
+@model RegisterModel
+@{
+    ViewData["Title"] = "Регистрация клиента";
+}
+
+<section class="bg-hall-schedule py-5 d-flex align-items-center" style="min-height: 82vh;">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-md-8 col-lg-6">
+                @if (!string.IsNullOrEmpty(Model.Message))
+                {
+                    <div class="alert mb-4" style="background: rgba(34, 23, 17, 0.85); color: #f7efe9; border: none; border-radius: 10px; box-shadow: 0 4px 16px rgba(224, 97, 34, 0.3);">
+                        @Model.Message
+                    </div>
+                }
+
+                <div class="club-card mb-0">
+                    <div class="club-card-header">
+                        <span>Регистрация нового клиента</span>
+                        <a asp-page="/Auth" class="small text-decoration-none" style="color: var(--accent-orange);">← К входу</a>
+                    </div>
+                    <div class="club-card-body">
+                        <form method="post">
+                            <div class="row g-3">
+                                <div class="col-12">
+                                    <label class="small text-uppercase mb-1" style="color: var(--text-muted);">ФИО полностью *</label>
+                                    <input type="text" name="fullName" class="form-control" placeholder="Например: Смирнов Дмитрий Сергеевич" required />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="small text-uppercase mb-1" style="color: var(--text-muted);">Логин для входа *</label>
+                                    <input type="text" name="login" class="form-control" placeholder="Придумайте логин" required />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="small text-uppercase mb-1" style="color: var(--text-muted);">Пароль *</label>
+                                    <input type="password" name="password" class="form-control" placeholder="Придумайте пароль" required />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="small text-uppercase mb-1" style="color: var(--text-muted);">Телефон</label>
+                                    <input type="text" name="phone" class="form-control" placeholder="+7 (900) 000-00-00" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="small text-uppercase mb-1" style="color: var(--text-muted);">Дата рождения</label>
+                                    <input type="date" name="birthDate" class="form-control" />
+                                </div>
+                                <div class="col-12">
+                                    <label class="small text-uppercase mb-1" style="color: var(--text-muted);">Электронная почта</label>
+                                    <input type="email" name="email" class="form-control" placeholder="mail@example.ru" />
+                                </div>
+                                <div class="col-12 pt-2">
+                                    <button type="submit" class="btn-orange w-100">Создать аккаунт и войти</button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

@@ -1,15 +1,14 @@
-﻿namespace FitnessClubWeb.Models;
+﻿using System.ComponentModel.DataAnnotations.Schema;
 
-/// <summary>
-/// Сущность «Абонемент» — конкретный договор клиента, оформленный ровно на одну Услугу.
-/// </summary>
+namespace FitnessClubWeb.Models;
+
 public class ClientMembership
 {
     public int Id { get; set; }
     public int ClientId { get; set; }
     public string ClientFullName { get; set; } = string.Empty;
 
-    // Связь «1» со стороны Услуги: один абонемент привязан к одной конкретной услуге прайс-листа
+    public int ServiceId { get; set; }
     public ServiceTariff Service { get; set; } = null!;
 
     public DateTime PurchaseDate { get; set; } = DateTime.Today;
@@ -18,22 +17,40 @@ public class ClientMembership
     public int UsedVisits { get; set; }
     public bool IsFrozen { get; set; }
 
+    public bool IsBlocked { get; set; }
+    public string? BlockReason { get; set; }
+
+    [NotMapped]
     public bool IsExpired => DateTime.Today > ExpirationDate.Date;
 
+    [NotMapped]
     public string StateName =>
+        IsBlocked ? $"Заблокирован ({BlockReason ?? "нарушение правил"})" :
         IsFrozen ? "Заморожен" :
         IsExpired ? "Просрочен" :
         RemainingVisits <= 0 ? "Исчерпан" : "Активен";
 
     public void Extend(int months, int extraVisits)
     {
-        var baseDate = ExpirationDate > DateTime.Today ? ExpirationDate : DateTime.Today;
-        ExpirationDate = baseDate.AddMonths(months);
-        RemainingVisits += extraVisits;
+        if (IsBlocked)
+            throw new InvalidOperationException("Нельзя продлить заблокированный абонемент. Сначала снимите блокировку.");
+
+        if (months > 0)
+        {
+            var baseDate = ExpirationDate > DateTime.Today ? ExpirationDate : DateTime.Today;
+            ExpirationDate = baseDate.AddMonths(months);
+        }
+
+        if (extraVisits > 0)
+        {
+            RemainingVisits += extraVisits;
+        }
     }
 
     public void DeductVisit()
     {
+        if (IsBlocked)
+            throw new InvalidOperationException("Абонемент досрочно заблокирован администратором.");
         if (IsFrozen)
             throw new InvalidOperationException("Невозможно списать занятие: абонемент заморожен.");
         if (IsExpired)

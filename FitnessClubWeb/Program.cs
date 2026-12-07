@@ -1,9 +1,13 @@
 using FitnessClubWeb.Services;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorPages();
-builder.Services.AddSingleton<FitnessClubRepository>();
+builder.Services.AddDbContext<FitnessClubDbContext>(options =>
+    options.UseSqlite("Data Source=fitnessclub.db"));
+builder.Services.AddScoped<FitnessClubRepository>();
+
 builder.Services.AddDistributedMemoryCache();
 builder.Services.AddSession(options =>
 {
@@ -13,6 +17,13 @@ builder.Services.AddSession(options =>
 });
 
 var app = builder.Build();
+
+// Автоматическое создание БД fitnessclub.db и заполнение начальными данными
+using (var scope = app.Services.CreateScope())
+{
+    var repo = scope.ServiceProvider.GetRequiredService<FitnessClubRepository>();
+    repo.EnsureDatabaseSeeded();
+}
 
 if (!app.Environment.IsDevelopment())
 {

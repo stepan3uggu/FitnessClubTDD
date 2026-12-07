@@ -1,0 +1,54 @@
+﻿@page
+@model AuthModel
+@{
+    ViewData["Title"] = "Авторизация";
+}
+
+<section class="bg-hall-schedule py-5 d-flex align-items-center" style="min-height: 82vh;">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-md-6 col-lg-5">
+                @if (!string.IsNullOrEmpty(Model.Message))
+                {
+                    <div class="alert mb-4" style="background: rgba(34, 23, 17, 0.85); color: #f7efe9; border: none; border-radius: 10px; box-shadow: 0 4px 16px rgba(224, 97, 34, 0.3);">
+                        @Model.Message
+                    </div>
+                }
+
+                <div class="club-card mb-0">
+                    <div class="club-card-header">
+                        <span>Вход в систему</span>
+                        <span class="small" style="color: var(--accent-orange);">IRON CLUB</span>
+                    </div>
+                    <div class="club-card-body">
+                        <form method="post" asp-page-handler="Login" class="mb-4">
+                            <div class="mb-3">
+                                <label class="small text-uppercase mb-1" style="color: var(--text-muted);">Логин</label>
+                                <input type="text" name="login" class="form-control" placeholder="Введите ваш логин" required />
+                            </div>
+                            <div class="mb-4">
+                                <label class="small text-uppercase mb-1" style="color: var(--text-muted);">Пароль</label>
+                                <input type="password" name="password" class="form-control" placeholder="Введите ваш пароль" required />
+                            </div>
+                            <button type="submit" class="btn-orange w-100 mb-3">Войти в личный кабинет</button>
+                        </form>
+
+                        <div class="text-center mb-4">
+                            <div class="small mb-2" style="color: var(--text-muted);">Впервые в нашем фитнес-клубе?</div>
+                            <a asp-page="/Register" class="btn-brown-outline w-100 text-decoration-none">
+                                Зарегистрироваться
+                            </a>
+                        </div>
+
+                        <div class="p-3 small" style="background: rgba(10, 7, 5, 0.6); border-radius: 10px; color: var(--text-muted);">
+                            <div class="fw-bold text-uppercase mb-1" style="color: var(--accent-orange);">Тестовые аккаунты из БД (пароль: 123)</div>
+                            <div>• <strong>Клиент:</strong> <code>client</code> (или <code>petrova</code>)</div>
+                            <div>• <strong>Тренер:</strong> <code>trainer</code> (или <code>yoga_coach</code>)</div>
+                            <div>• <strong>Администратор:</strong> <code>admin</code></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

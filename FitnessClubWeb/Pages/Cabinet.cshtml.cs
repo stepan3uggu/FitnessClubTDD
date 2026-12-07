@@ -1,4 +1,4 @@
-using FitnessClubWeb.Models;
+п»їusing FitnessClubWeb.Models;
 using FitnessClubWeb.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -13,9 +13,6 @@ public class CabinetModel : PageModel
     [TempData]
     public string? Message { get; set; }
 
-    [TempData]
-    public bool IsError { get; set; }
-
     public CabinetModel(FitnessClubRepository repo)
     {
         Repo = repo;
@@ -25,102 +22,135 @@ public class CabinetModel : PageModel
     {
         LoadUser();
         if (CurrentUser == null)
-            return RedirectToPage("/Index");
+            return RedirectToPage("/Auth");
 
         return Page();
-    }
-
-    // --- Действия КЛИЕНТА ---
-    public IActionResult OnPostBuyMyMembership(int serviceId)
-    {
-        LoadUser();
-        if (CurrentUser is ClientUser client)
-        {
-            Execute(() =>
-            {
-                Repo.SellMembership(client.Id, serviceId);
-                Message = "Новый абонемент успешно оформлен на выбранную услугу.";
-            });
-        }
-        return RedirectToPage();
     }
 
     public IActionResult OnPostToggleFreeze(int membershipId)
     {
         Execute(() =>
         {
-            var m = Repo.Memberships.First(x => x.Id == membershipId);
-            m.IsFrozen = !m.IsFrozen;
-            Message = m.IsFrozen ? "Абонемент заморожен." : "Абонемент разморожен.";
+            Repo.ToggleFreeze(membershipId);
+            Message = "РЎС‚Р°С‚СѓСЃ Р·Р°РјРѕСЂРѕР·РєРё Р°Р±РѕРЅРµРјРµРЅС‚Р° РёР·РјРµРЅРµРЅ.";
         });
         return RedirectToPage();
     }
 
-    public IActionResult OnPostLeaveReview(int sessionId, int rating, string comment)
+    public IActionResult OnPostCancelBooking(int sessionId, int seatNumber)
     {
         LoadUser();
         if (CurrentUser != null)
         {
             Execute(() =>
             {
-                Repo.AddReview(CurrentUser.Id, sessionId, rating, comment);
-                Message = "Спасибо! Ваш отзыв о тренировке опубликован.";
+                Repo.CancelSeatBooking(sessionId, seatNumber, CurrentUser);
+                Message = $"Р—Р°РїРёСЃСЊ РЅР° РјРµСЃС‚Рѕ в„–{seatNumber} РѕС‚РјРµРЅРµРЅР°.";
             });
         }
         return RedirectToPage();
     }
 
-    // --- Действия ТРЕНЕРА ---
     public IActionResult OnPostMarkAttendance(int sessionId, int seatNumber, bool isPresent)
     {
         Execute(() =>
         {
             Repo.MarkAttendance(sessionId, seatNumber, isPresent);
             Message = isPresent
-                ? $"Место №{seatNumber}: присутствие подтверждено, 1 занятие списано с абонемента."
-                : $"Место №{seatNumber}: проставлена неявка.";
+                ? $"РњРµСЃС‚Рѕ в„–{seatNumber}: РїСЂРёСЃСѓС‚СЃС‚РІРёРµ РїРѕРґС‚РІРµСЂР¶РґРµРЅРѕ, 1 Р·Р°РЅСЏС‚РёРµ СЃРїРёСЃР°РЅРѕ."
+                : $"РњРµСЃС‚Рѕ в„–{seatNumber}: РїСЂРѕСЃС‚Р°РІР»РµРЅР° РЅРµСЏРІРєР°.";
         });
         return RedirectToPage();
     }
 
-    // --- Действия АДМИНИСТРАТОРА ---
-    public IActionResult OnPostAdminSellMembership(int clientId, int serviceId)
+    public IActionResult OnPostAdminSellCustom(int clientId, List<int> selectedWorkoutIds, int durationDays, int visitsIncluded)
     {
         Execute(() =>
         {
-            Repo.SellMembership(clientId, serviceId);
-            Message = "Абонемент оформлен клиенту.";
+            var res = Repo.SellCustomOrMatchedMembership(clientId, selectedWorkoutIds, durationDays, visitsIncluded);
+            Message = res.IsExisting
+                ? $"РљР»РёРµРЅС‚Сѓ РѕС„РѕСЂРјР»РµРЅ Р±Р°Р·РѕРІС‹Р№ С‚Р°СЂРёС„ В«{res.TariffName}В» ({res.Price:N0} в‚Ѕ)."
+                : $"РљР»РёРµРЅС‚Сѓ РѕС„РѕСЂРјР»РµРЅ В«{res.TariffName}В» ({res.Price:N0} в‚Ѕ).";
         });
         return RedirectToPage();
     }
 
-    public IActionResult OnPostAdminExtendMembership(int membershipId)
+    public IActionResult OnPostAdminCreateBaseTariff(string name, decimal price, int durationDays, int visitsIncluded, List<int> selectedWorkoutIds)
     {
         Execute(() =>
         {
-            var m = Repo.Memberships.First(x => x.Id == membershipId);
-            m.Extend(1, m.Service.VisitsIncluded);
-            Message = $"Абонемент №{m.Id} продлен на 1 месяц (+{m.Service.VisitsIncluded} занятий).";
+            Repo.CreateBaseTariff(name, price, durationDays, visitsIncluded, selectedWorkoutIds);
+            Message = $"Р‘Р°Р·РѕРІС‹Р№ С‚Р°СЂРёС„ В«{name}В» СѓСЃРїРµС€РЅРѕ РґРѕР±Р°РІР»РµРЅ РІ РїСЂР°Р№СЃ-Р»РёСЃС‚.";
         });
         return RedirectToPage();
     }
 
-    public IActionResult OnPostAdminAddHall(string name, int rows, int seatsPerRow, string inventoryName, int inventoryQty)
+    public IActionResult OnPostAdminDeleteBaseTariff(int serviceId)
     {
         Execute(() =>
         {
-            Repo.AddHall(name, rows, seatsPerRow, inventoryName, inventoryQty);
-            Message = $"Зал «{name}» добавлен в справочник.";
+            Repo.DeleteBaseTariff(serviceId);
+            Message = "Р‘Р°Р·РѕРІС‹Р№ С‚Р°СЂРёС„ СѓРґР°Р»РµРЅ РёР· РїСЂР°Р№СЃ-Р»РёСЃС‚Р°.";
         });
         return RedirectToPage();
     }
 
-    public IActionResult OnPostAdminAddSession(int workoutId, int trainerId, int hallId, DateTime startTime)
+    public IActionResult OnPostAdminFillWeekSchedule()
     {
         Execute(() =>
         {
-            Repo.AddSession(workoutId, trainerId, hallId, startTime);
-            Message = "Новый сеанс добавлен в расписание.";
+            Repo.GenerateRealisticWeekSchedule();
+            Message = "РќРµРґРµР»СЊРЅРѕРµ СЂР°СЃРїРёСЃР°РЅРёРµ СЃС„РѕСЂРјРёСЂРѕРІР°РЅРѕ СЃ СѓС‡РµС‚РѕРј СЃРїРµС†РёР°Р»РёР·Р°С†РёРё Рё РіСЂР°С„РёРєРѕРІ С‚СЂРµРЅРµСЂРѕРІ.";
+        });
+        return RedirectToPage();
+    }
+
+    public IActionResult OnPostAdminExtendCustom(int membershipId, int extraMonths, int extraVisits)
+    {
+        Execute(() =>
+        {
+            Repo.ExtendMembershipCustom(membershipId, extraMonths, extraVisits);
+            Message = $"РђР±РѕРЅРµРјРµРЅС‚ в„–{membershipId} РѕР±РЅРѕРІР»РµРЅ (+{extraMonths} РјРµСЃ., +{extraVisits} РїРѕСЃРµС‰РµРЅРёР№).";
+        });
+        return RedirectToPage();
+    }
+
+    public IActionResult OnPostAdminToggleBlock(int membershipId, string? blockReason)
+    {
+        Execute(() =>
+        {
+            Repo.ToggleBlockMembership(membershipId, blockReason);
+            Message = $"РЎС‚Р°С‚СѓСЃ Р±Р»РѕРєРёСЂРѕРІРєРё Р°Р±РѕРЅРµРјРµРЅС‚Р° в„–{membershipId} РѕР±РЅРѕРІР»РµРЅ.";
+        });
+        return RedirectToPage();
+    }
+
+    public IActionResult OnPostAdminApproveReview(int reviewId)
+    {
+        Execute(() =>
+        {
+            Repo.ApproveReview(reviewId);
+            Message = "РћС‚Р·С‹РІ РѕРґРѕР±СЂРµРЅ Рё РѕРїСѓР±Р»РёРєРѕРІР°РЅ РЅР° СЃР°Р№С‚Рµ.";
+        });
+        return RedirectToPage();
+    }
+
+    public IActionResult OnPostAdminDeleteReview(int reviewId)
+    {
+        Execute(() =>
+        {
+            Repo.DeleteReview(reviewId);
+            Message = "РћС‚Р·С‹РІ РѕС‚РєР»РѕРЅРµРЅ Рё СѓРґР°Р»РµРЅ.";
+        });
+        return RedirectToPage();
+    }
+
+    public IActionResult OnPostAdminAddHall(string name, string description, int rows, int seatsPerRow, string inventoryName, int inventoryQty)
+    {
+        Execute(() =>
+        {
+            Repo.AddHall(name, description, rows, seatsPerRow, inventoryName, inventoryQty);
+            Message = $"Р—Р°Р» В«{name}В» РґРѕР±Р°РІР»РµРЅ РІ Р±Р°Р·Сѓ РґР°РЅРЅС‹С….";
         });
         return RedirectToPage();
     }
@@ -129,9 +159,7 @@ public class CabinetModel : PageModel
     {
         var id = HttpContext.Session.GetInt32("UserId");
         if (id.HasValue)
-        {
-            CurrentUser = Repo.Users.FirstOrDefault(u => u.Id == id.Value);
-        }
+            CurrentUser = Repo.GetUserById(id.Value);
     }
 
     private void Execute(Action action)
@@ -139,12 +167,10 @@ public class CabinetModel : PageModel
         try
         {
             action();
-            IsError = false;
         }
         catch (Exception ex)
         {
             Message = ex.Message;
-            IsError = true;
         }
     }
 }
