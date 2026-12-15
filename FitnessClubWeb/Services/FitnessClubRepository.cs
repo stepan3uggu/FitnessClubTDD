@@ -215,7 +215,7 @@ public class FitnessClubRepository
         var sGym = new ServiceTariff
         {
             Name = "Базовый «Тренажерный зал»",
-            BasePrice = 2400m,
+            BasePrice = CalculateTariffPrice(1, 30, 8, isBaseTariff: true),
             DurationDays = 30,
             VisitsIncluded = 8,
             IncludedWorkouts = new List<WorkoutType> { gym }
@@ -223,7 +223,7 @@ public class FitnessClubRepository
         var sVolley = new ServiceTariff
         {
             Name = "Секция «Волейбол»",
-            BasePrice = 2400m,
+            BasePrice = CalculateTariffPrice(1, 30, 8, isBaseTariff: true),
             DurationDays = 30,
             VisitsIncluded = 8,
             IncludedWorkouts = new List<WorkoutType> { volleyball }
@@ -231,7 +231,7 @@ public class FitnessClubRepository
         var sStandard = new ServiceTariff
         {
             Name = "Standard (Йога + Функционал)",
-            BasePrice = 3100m,
+            BasePrice = CalculateTariffPrice(2, 30, 8, isBaseTariff: true),
             DurationDays = 30,
             VisitsIncluded = 8,
             IncludedWorkouts = new List<WorkoutType> { yoga, functional }
@@ -239,7 +239,7 @@ public class FitnessClubRepository
         var sAquaGym = new ServiceTariff
         {
             Name = "Фитнес + Бассейн",
-            BasePrice = 4200m,
+            BasePrice = CalculateTariffPrice(2, 30, 12, isBaseTariff: true),
             DurationDays = 30,
             VisitsIncluded = 12,
             IncludedWorkouts = new List<WorkoutType> { gym, pool }
@@ -247,7 +247,7 @@ public class FitnessClubRepository
         var sVip = new ServiceTariff
         {
             Name = "VIP Полный безлимит (Все 5 направлений)",
-            BasePrice = 6500m,
+            BasePrice = CalculateTariffPrice(5, 30, 16, isBaseTariff: true),
             DurationDays = 30,
             VisitsIncluded = 16,
             IncludedWorkouts = new List<WorkoutType> { yoga, volleyball, functional, gym, pool }
@@ -285,7 +285,7 @@ public class FitnessClubRepository
             {
                 ClientId = client2.Id,
                 ClientFullName = client2.FullName,
-                SessionId = 1,
+                SessionId = null,
                 WorkoutTitle = "Хатха-йога",
                 Rating = 5,
                 Comment = "Отличный просторный зал и внимательный тренер Смирнова А.И.",
@@ -295,7 +295,7 @@ public class FitnessClubRepository
             {
                 ClientId = client1.Id,
                 ClientFullName = client1.FullName,
-                SessionId = 2,
+                SessionId = null,
                 WorkoutTitle = "Волейбол (секция и техника)",
                 Rating = 5,
                 Comment = "Высокий темп тренировки, много игровой практики и разбор ошибок.",
@@ -305,7 +305,7 @@ public class FitnessClubRepository
             {
                 ClientId = client2.Id,
                 ClientFullName = client2.FullName,
-                SessionId = 3,
+                SessionId = null,
                 WorkoutTitle = "Бассейн (плавание)",
                 Rating = 5,
                 Comment = "Чистая теплая вода, удобные дорожки и отличная постановка техники.",
@@ -450,23 +450,42 @@ public class FitnessClubRepository
         return client;
     }
 
-    public void CreateBaseTariff(string name, decimal price, int durationDays, int visitsIncluded, List<int> workoutIds)
+    public ServiceTariff CreateBaseTariff(string name, int durationDays, int visitsIncluded, List<int> workoutIds)
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new InvalidOperationException("Укажите название абонемента.");
         if (workoutIds == null || !workoutIds.Any())
             throw new InvalidOperationException("Выберите хотя бы одно направление.");
 
-        var workouts = _db.WorkoutTypes.Where(w => workoutIds.Contains(w.Id)).ToList();
-        _db.Services.Add(new ServiceTariff
+        var selectedIds = workoutIds.Distinct().OrderBy(x => x).ToList();
+
+        var existingBase = _db.Services
+            .Include(s => s.IncludedWorkouts)
+            .Where(s => !s.Name.StartsWith("Уникальный"))
+            .ToList()
+            .FirstOrDefault(s =>
+                s.DurationDays == durationDays &&
+                s.VisitsIncluded == visitsIncluded &&
+                s.IncludedWorkouts.Select(w => w.Id).OrderBy(x => x).SequenceEqual(selectedIds));
+
+        if (existingBase != null)
+            throw new InvalidOperationException($"Базовый тариф с такими параметрами уже существует: «{existingBase.Name}» ({existingBase.BasePrice:N0} ₽).");
+
+        var workouts = _db.WorkoutTypes.Where(w => selectedIds.Contains(w.Id)).ToList();
+        decimal discountedPrice = CalculateTariffPrice(workouts.Count, durationDays, visitsIncluded, isBaseTariff: true);
+
+        var tariff = new ServiceTariff
         {
             Name = name.Trim(),
-            BasePrice = price,
+            BasePrice = discountedPrice,
             DurationDays = durationDays,
             VisitsIncluded = visitsIncluded,
             IncludedWorkouts = workouts
-        });
+        };
+
+        _db.Services.Add(tariff);
         _db.SaveChanges();
+        return tariff;
     }
 
     public void DeleteBaseTariff(int serviceId)
@@ -540,7 +559,7 @@ public class FitnessClubRepository
             <= 90 => 600m,
             _ => 1200m
         };
-        decimal calculatedPrice = (visitsIncluded * 260m) + (selectedIds.Count * 350m) + durationBonus;
+        decimal calculatedPrice = CalculateTariffPrice(selectedIds.Count, durationDays, visitsIncluded, isBaseTariff: false);
 
         var selectedWorkouts = _db.WorkoutTypes.Where(w => selectedIds.Contains(w.Id)).ToList();
         string uniqueName = $"Уникальный ({string.Join(" + ", selectedWorkouts.Select(w => w.Name.Split(' ')[0]))})";
@@ -568,6 +587,22 @@ public class FitnessClubRepository
         _db.SaveChanges();
 
         return (customService.Name, calculatedPrice, false);
+    }
+
+    public decimal CalculateTariffPrice(int workoutsCount, int durationDays, int visitsIncluded, bool isBaseTariff)
+    {
+        if (workoutsCount <= 0 || durationDays <= 0 || visitsIncluded <= 0)
+            return 0m;
+
+        decimal durationBonus = durationDays switch
+        {
+            <= 30 => 0m,
+            <= 90 => 600m,
+            _ => 1200m
+        };
+
+        decimal fullPrice = (visitsIncluded * 260m) + (workoutsCount * 350m) + durationBonus;
+        return isBaseTariff ? Math.Round(fullPrice * 0.9m, 0) : fullPrice;
     }
 
     public void ToggleFreeze(int membershipId)
@@ -685,7 +720,7 @@ public class FitnessClubRepository
         {
             ClientId = user.Id,
             ClientFullName = user.FullName,
-            SessionId = 0,
+            SessionId = null,
             WorkoutTitle = workoutTitle,
             Rating = Math.Clamp(rating, 1, 5),
             Comment = string.IsNullOrWhiteSpace(comment) ? "Без комментария" : comment.Trim(),

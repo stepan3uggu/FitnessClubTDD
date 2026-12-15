@@ -1,0 +1,61 @@
+﻿@model HomeViewModel
+@{
+    ViewData["Title"] = "Главная";
+}
+
+<section class="hero-fade-to-black">
+    <div class="container py-5">
+        <div class="col-lg-7">
+            <div class="small text-uppercase mb-2" style="color: var(--accent-orange); letter-spacing: 3px;">
+                Премиальный фитнес-клуб • Тренировки и аква-зона
+            </div>
+            <h1 class="display-4 fw-bold text-uppercase mb-3">
+                Сила, выносливость и контроль результата
+            </h1>
+            <p class="lead mb-4" style="color: var(--text-muted);">
+                5 профессиональных направлений, интерактивное бронирование мест в залах, гибкий конструктор абонементов и персональный кабинет.
+            </p>
+            <div class="d-flex flex-wrap gap-3">
+                @if (Model.IsAuthenticated)
+                {
+                    <a asp-controller="Schedule" asp-action="Index" class="btn-orange text-decoration-none">Записаться на тренировку</a>
+                }
+                else
+                {
+                    <a asp-controller="Account" asp-action="Auth" class="btn-orange text-decoration-none">Записаться на тренировку</a>
+                }
+                <a asp-controller="Tariffs" asp-action="Index" class="btn-brown-outline text-decoration-none">Подобрать абонемент</a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="services-fade-from-black py-5">
+    <div class="container">
+        <div class="small text-uppercase mb-1" style="color: var(--accent-orange); letter-spacing: 2px;">Направления клуба</div>
+        <h2 class="text-uppercase fw-bold mb-4">Выбери свой формат тренировок</h2>
+
+        <div class="row g-4 mb-5">
+            @foreach (var w in Model.Workouts)
+            {
+                <div class="col-md-4">
+                    <div class="club-card h-100 mb-0 d-flex flex-column justify-content-between">
+                        <div>
+                            <img src="@w.ImagePath" alt="@w.Name" class="workout-card-img" />
+                            <div class="club-card-body">
+                                <div class="small mb-1" style="color: var(--accent-orange);">@w.DurationMinutes мин. • @w.AgeCategory</div>
+                                <h5 class="fw-bold text-uppercase">@w.Name</h5>
+                                <p class="small mb-0" style="color: var(--text-muted);">@w.Description</p>
+                            </div>
+                        </div>
+                        <div class="p-3 pt-0">
+                            <a asp-controller="Schedule" asp-action="Index" asp-route-workoutId="@w.Id" class="btn-brown-outline w-100 text-center text-decoration-none">
+                                Выбрать дату и место
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</section>

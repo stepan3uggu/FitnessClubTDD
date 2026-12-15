@@ -1,0 +1,152 @@
+﻿@model ScheduleViewModel
+@{
+    ViewData["Title"] = "Расписание тренировок";
+    var days = Enumerable.Range(0, 7).Select(d => DateTime.Today.AddDays(d)).ToList();
+    var defaultSlots = new[]
+    {
+        new TimeSpan(9, 0, 0),
+        new TimeSpan(11, 0, 0),
+        new TimeSpan(15, 0, 0),
+        new TimeSpan(18, 0, 0),
+        new TimeSpan(19, 30, 0)
+    };
+    var timeSlots = defaultSlots
+        .Union(Model.Sessions.Select(s => s.StartTime.TimeOfDay))
+        .Distinct()
+        .OrderBy(t => t)
+        .ToList();
+}
+
+<section class="bg-hall-schedule py-5">
+    <div class="container">
+        @if (TempData["Message"] != null)
+        {
+            <div class="alert mb-4" style="background: rgba(34, 23, 17, 0.88); color: #f7efe9; border-radius: 10px;">
+                @TempData["Message"]
+            </div>
+        }
+
+        @if (Model.CurrentUser is AdministratorUser)
+        {
+            <div class="club-card mb-4">
+                <div class="club-card-header">
+                    <span>Быстрое добавление сеанса в расписание</span>
+                    <span class="small" style="color: var(--accent-orange);">Зал подбирается автоматически по направлению</span>
+                </div>
+                <div class="club-card-body">
+                    <form asp-controller="Schedule" asp-action="AddSession" method="post" class="row g-2 align-items-end">
+                        <div class="col-md-3">
+                            <label class="small text-uppercase mb-1" style="color: var(--text-muted);">Направление</label>
+                            <select name="workoutId" class="form-select">
+                                @foreach (var w in Model.Workouts)
+                                {
+                                    <option value="@w.Id">@w.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="small text-uppercase mb-1" style="color: var(--text-muted);">Тренер</label>
+                            <select name="trainerId" class="form-select">
+                                @foreach (var t in Model.AllTrainers)
+                                {
+                                    <option value="@t.Id">@t.FullName (@t.Specialization)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="small text-uppercase mb-1" style="color: var(--text-muted);">Дата и время</label>
+                            <input type="datetime-local" name="startTime" class="form-control" value="@DateTime.Now.AddHours(3).ToString("yyyy-MM-ddTHH:mm")" required />
+                        </div>
+                        <div class="col-md-2">
+                            <button type="submit" class="btn-orange w-100">Добавить сеанс</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        }
+
+        <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+            <div>
+                <div class="small text-uppercase" style="color: var(--accent-orange); letter-spacing: 2px;">
+                    Шаг 1 из 2 — Выберите тренировку в сетке
+                </div>
+                <h2 class="text-uppercase fw-bold m-0">Расписание на 7 дней</h2>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+                @if (Model.CurrentUser is TrainerUser)
+                {
+                    <a asp-controller="Schedule" asp-action="Index" asp-route-myOnly="@(!Model.OnlyMySessions)"
+                       class="@(Model.OnlyMySessions ? "btn-orange" : "btn-brown-outline") text-decoration-none py-1 px-3">
+                        Мои занятия
+                    </a>
+                }
+
+                <a asp-controller="Schedule" asp-action="Index"
+                   class="@(Model.SelectedWorkoutId == null && !Model.OnlyMySessions ? "btn-orange" : "btn-brown-outline") text-decoration-none py-1 px-3">
+                    Все направления
+                </a>
+
+                @foreach (var w in Model.Workouts)
+                {
+                    <a asp-controller="Schedule" asp-action="Index" asp-route-workoutId="@w.Id" asp-route-myOnly="@Model.OnlyMySessions"
+                       class="@(Model.SelectedWorkoutId == w.Id ? "btn-orange" : "btn-brown-outline") text-decoration-none py-1 px-3">
+                        @w.Name.Split(' ')[0]
+                    </a>
+                }
+            </div>
+        </div>
+
+        <div class="schedule-matrix-wrapper mb-5">
+            <table class="schedule-matrix">
+                <thead>
+                    <tr>
+                        <th>Время</th>
+                        @foreach (var day in days)
+                        {
+                            <th class="@(day == DateTime.Today ? "today-col" : "")">
+                                <div class="small text-uppercase">@day.ToString("dddd")</div>
+                                <div>@day.ToString("dd.MM")</div>
+                            </th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var slot in timeSlots)
+                    {
+                        <tr>
+                            <td class="schedule-time-cell">@slot.ToString(@"hh\:mm")</td>
+                            @foreach (var day in days)
+                            {
+                                var cellSessions = Model.Sessions
+                                .Where(s => s.StartTime.Date == day && s.StartTime.TimeOfDay == slot)
+                                .ToList();
+                                <td class="schedule-slot-cell">
+                                    @foreach (var s in cellSessions)
+                                    {
+                                        string colorClass = s.Workout.Name switch
+                                        {
+                                            var n when n.Contains("йога") => "type-yoga",
+                                            var n when n.Contains("Волейбол") => "type-volley",
+                                            var n when n.Contains("Функциональный") => "type-func",
+                                            var n when n.Contains("Тренажерный") => "type-gym",
+                                            _ => "type-pool"
+                                        };
+                                        <a asp-controller="Schedule" asp-action="Details" asp-route-sessionId="@s.Id" class="session-tile @colorClass">
+                                            <div class="fw-bold small">@s.Workout.Name</div>
+                                            <div class="small" style="color: var(--text-muted); font-size: 0.72rem;">@s.TrainerName</div>
+                                            <div class="d-flex justify-content-between align-items-center mt-1">
+                                                <span class="small" style="font-size: 0.7rem; color: var(--text-muted);">@s.Hall.Name.Split('«')[0]</span>
+                                                <span class="spots-badge">@s.FreeSpots мест</span>
+                                            </div>
+                                        </a>
+                                    }
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>

@@ -5,7 +5,7 @@ public class SessionReview
     public int Id { get; set; }
     public int ClientId { get; set; }
     public string ClientFullName { get; set; } = string.Empty;
-    public int SessionId { get; set; }
+    public int? SessionId { get; set; }
     public string WorkoutTitle { get; set; } = string.Empty;
     public int Rating { get; set; }
     public string Comment { get; set; } = string.Empty;

@@ -1,0 +1,253 @@
+﻿@model CabinetViewModel
+@{
+    ViewData["Title"] = "Личный кабинет";
+    var allUsers = Model.Repo.GetUsers();
+    var allMemberships = Model.Repo.GetMemberships();
+    var allSessions = Model.Repo.GetActiveSessions();
+    var pendingReviews = Model.Repo.GetPendingReviews();
+}
+
+<section class="bg-cabinet-room py-5">
+    <div class="container">
+        @if (TempData["Message"] != null)
+        {
+            <div class="alert mb-4" style="background: rgba(34, 23, 17, 0.88); color: #f7efe9; border-radius: 10px;">
+                @TempData["Message"]
+            </div>
+        }
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+            <div>
+                <div class="small text-uppercase" style="color: var(--accent-orange); letter-spacing: 2px;">
+                    Профиль пользователя • @Model.CurrentUser.RoleDisplayName
+                </div>
+                <h2 class="text-uppercase fw-bold m-0">@Model.CurrentUser.FullName</h2>
+            </div>
+            <a asp-controller="Schedule" asp-action="Index" class="btn-brown-outline text-decoration-none">К расписанию</a>
+        </div>
+
+        @* ==================== КАБИНЕТ КЛИЕНТА ==================== *@
+        @if (Model.CurrentUser is ClientUser client)
+        {
+            var myMemberships = allMemberships.Where(m => m.ClientId == client.Id).ToList();
+            var myBookings = allSessions
+            .SelectMany(s => s.Bookings.Where(b => b.ClientId == client.Id).Select(b => new { Session = s, Booking = b }))
+            .ToList();
+
+            int totalRemaining = myMemberships.Where(m => !m.IsBlocked && !m.IsFrozen && !m.IsExpired).Sum(m => m.RemainingVisits);
+            int totalUsed = myMemberships.Sum(m => m.UsedVisits);
+
+            <div class="row g-3 mb-4">
+                <div class="col-md-4"><div class="stat-tile"><div class="small text-uppercase" style="color: var(--text-muted);">Доступно тренировок</div><div class="fs-2 fw-bold" style="color: var(--accent-orange);">@totalRemaining</div></div></div>
+                <div class="col-md-4"><div class="stat-tile"><div class="small text-uppercase" style="color: var(--text-muted);">Посещено занятий</div><div class="fs-2 fw-bold">@totalUsed</div></div></div>
+                <div class="col-md-4"><div class="stat-tile"><div class="small text-uppercase" style="color: var(--text-muted);">Предстоящих записей</div><div class="fs-2 fw-bold">@myBookings.Count</div></div></div>
+            </div>
+
+            <div class="club-card">
+                <div class="club-card-header"><span>Мой календарь тренировок на неделю</span></div>
+                <div class="club-card-body">
+                    <div class="calendar-grid">
+                        @for (int d = 0; d < 7; d++)
+                        {
+                            var day = DateTime.Today.AddDays(d);
+                            var dayItems = myBookings.Where(x => x.Session.StartTime.Date == day).ToList();
+                            <div class="calendar-day-col">
+                                <div class="calendar-day-header">@day.ToString("ddd, dd.MM")</div>
+                                @foreach (var item in dayItems)
+                                {
+                                    <div class="calendar-event-pill">
+                                        <div class="fw-bold" style="color: var(--accent-orange);">@item.Session.StartTime.ToString("HH:mm") • Место №@item.Booking.SeatNumber</div>
+                                        <div class="fw-semibold">@item.Session.Workout.Name</div>
+                                        <div class="small mb-2" style="color: var(--text-muted);">@item.Session.Hall.Name</div>
+                                        @if (item.Booking.Status == "Записан")
+                                        {
+                                            <form asp-controller="Cabinet" asp-action="CancelBooking" method="post" class="m-0">
+                                                <input type="hidden" name="sessionId" value="@item.Session.Id" />
+                                                <input type="hidden" name="seatNumber" value="@item.Booking.SeatNumber" />
+                                                <button type="submit" class="btn-brown-outline py-0 px-2 w-100" style="font-size: 0.7rem;">Отменить бронь</button>
+                                            </form>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="club-card">
+                <div class="club-card-header">
+                    <span>Мои абонементы</span>
+                    <a asp-controller="Tariffs" asp-action="Index" class="btn-orange py-1 px-3 text-decoration-none">+ Тарифы и конструктор</a>
+                </div>
+                <div class="club-card-body">
+                    <table class="table-club">
+                        <thead>
+                            <tr><th>№</th><th>Услуга</th><th>Направления</th><th>Остаток / Исп.</th><th>До</th><th>Статус</th><th>Действие</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var m in myMemberships)
+                            {
+                                <tr>
+                                    <td>#@m.Id</td>
+                                    <td><strong>@m.Service.Name</strong></td>
+                                    <td class="small">@string.Join(", ", m.Service.IncludedWorkouts.Select(w => w.Name))</td>
+                                    <td><strong style="color: var(--accent-orange);">@m.RemainingVisits</strong> / @m.UsedVisits</td>
+                                    <td>@m.ExpirationDate.ToString("dd.MM.yyyy")</td>
+                                    <td>@m.StateName</td>
+                                    <td>
+                                        @if (!m.IsBlocked)
+                                        {
+                                            <form asp-controller="Cabinet" asp-action="ToggleFreeze" method="post" class="m-0">
+                                                <input type="hidden" name="membershipId" value="@m.Id" />
+                                                <button type="submit" class="btn-brown-outline py-1 px-3">@(m.IsFrozen ? "Разморозить" : "Заморозить")</button>
+                                            </form>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+
+        @* ==================== КАБИНЕТ ТРЕНЕРА ==================== *@
+        @if (Model.CurrentUser is TrainerUser trainer)
+        {
+            var mySessions = allSessions.Where(s => s.TrainerId == trainer.Id).ToList();
+            <div class="club-card">
+                <div class="club-card-header">Ведомости посещаемости тренера (@trainer.Specialization)</div>
+                <div class="club-card-body">
+                    @foreach (var session in mySessions)
+                    {
+                        <div class="p-3 mb-3" style="background: rgba(8, 6, 4, 0.55); border-radius: 12px;">
+                            <div class="d-flex justify-content-between mb-2">
+                                <strong>@session.Workout.Name — @session.Hall.Name</strong>
+                                <span style="color: var(--accent-orange);">@session.StartTime.ToString("dd.MM.yyyy HH:mm")</span>
+                            </div>
+                            @if (session.Bookings.Any())
+                            {
+                                <table class="table-club">
+                                    <thead><tr><th>Место</th><th>Клиент</th><th>Статус</th><th>Действия</th></tr></thead>
+                                    <tbody>
+                                        @foreach (var rec in session.Bookings.OrderBy(x => x.SeatNumber))
+                                        {
+                                            <tr>
+                                                <td><strong>№@rec.SeatNumber</strong></td>
+                                                <td>@rec.ClientFullName</td>
+                                                <td>@rec.Status</td>
+                                                <td>
+                                                    @if (rec.Status == "Записан")
+                                                    {
+                                                        <form asp-controller="Cabinet" asp-action="MarkAttendance" method="post" class="d-inline">
+                                                            <input type="hidden" name="sessionId" value="@session.Id" />
+                                                            <input type="hidden" name="seatNumber" value="@rec.SeatNumber" />
+                                                            <input type="hidden" name="isPresent" value="true" />
+                                                            <button type="submit" class="btn-orange py-1 px-2">Присутствовал (-1)</button>
+                                                        </form>
+                                                        <form asp-controller="Cabinet" asp-action="MarkAttendance" method="post" class="d-inline">
+                                                            <input type="hidden" name="sessionId" value="@session.Id" />
+                                                            <input type="hidden" name="seatNumber" value="@rec.SeatNumber" />
+                                                            <input type="hidden" name="isPresent" value="false" />
+                                                            <button type="submit" class="btn-brown-outline py-1 px-2">Не явился</button>
+                                                        </form>
+                                                    }
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            }
+                            else
+                            {
+                                <div class="small text-muted">Записей пока нет.</div>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+
+        @* ==================== КАБИНЕТ АДМИНИСТРАТОРА ==================== *@
+        @if (Model.CurrentUser is AdministratorUser)
+        {
+            decimal totalRevenue = allMemberships.Sum(m => m.Service.BasePrice);
+            <div class="row g-3 mb-4">
+                <div class="col-md-4"><div class="stat-tile"><div class="small text-uppercase" style="color: var(--text-muted);">Выручка</div><div class="fs-3 fw-bold" style="color: var(--accent-orange);">@totalRevenue.ToString("N0") ₽</div></div></div>
+                <div class="col-md-4"><div class="stat-tile"><div class="small text-uppercase" style="color: var(--text-muted);">Клиентов в БД</div><div class="fs-3 fw-bold">@(allUsers.OfType<ClientUser>().Count())</div></div></div>
+                <div class="col-md-4"><div class="stat-tile"><div class="small text-uppercase" style="color: var(--text-muted);">Отзывов на модерации</div><div class="fs-3 fw-bold" style="color: var(--accent-orange);">@pendingReviews.Count</div></div></div>
+            </div>
+
+            <div class="club-card">
+                <div class="club-card-header">
+                    <span>Быстрое управление клубом</span>
+                    <div class="d-flex flex-wrap gap-2">
+                        <a asp-controller="Tariffs" asp-action="Index" class="btn-orange py-1 px-3 text-decoration-none">Создать базовый тариф</a>
+                        <form asp-controller="Cabinet" asp-action="AdminFillWeekSchedule" method="post" class="m-0">
+                            <button type="submit" class="btn-brown-outline py-1 px-3">Заполнить сетку расписания на 7 дней</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="club-card">
+                <div class="club-card-header">Модерация отзывов (@pendingReviews.Count)</div>
+                <div class="club-card-body">
+                    @foreach (var rev in pendingReviews)
+                    {
+                        <div class="d-flex justify-content-between align-items-center p-2 mb-2" style="background: rgba(8,6,4,0.55); border-radius: 8px;">
+                            <div><strong>@rev.ClientFullName</strong> (@rev.WorkoutTitle, ★@rev.Rating): @rev.Comment</div>
+                            <div class="d-flex gap-1">
+                                <form asp-controller="Cabinet" asp-action="AdminApproveReview" method="post" class="m-0">
+                                    <input type="hidden" name="reviewId" value="@rev.Id" />
+                                    <button type="submit" class="btn-orange py-1 px-2">Одобрить</button>
+                                </form>
+                                <form asp-controller="Cabinet" asp-action="AdminDeleteReview" method="post" class="m-0">
+                                    <input type="hidden" name="reviewId" value="@rev.Id" />
+                                    <button type="submit" class="btn-brown-outline py-1 px-2">Отклонить</button>
+                                </form>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="club-card">
+                <div class="club-card-header">Реестр абонементов клиентов</div>
+                <div class="club-card-body">
+                    <table class="table-club">
+                        <thead><tr><th>Клиент</th><th>Услуга</th><th>Остаток</th><th>До</th><th>Статус</th><th>Действия</th></tr></thead>
+                        <tbody>
+                            @foreach (var m in allMemberships)
+                            {
+                                <tr>
+                                    <td><strong>@m.ClientFullName</strong></td>
+                                    <td>@m.Service.Name</td>
+                                    <td><strong>@m.RemainingVisits</strong></td>
+                                    <td>@m.ExpirationDate.ToString("dd.MM.yyyy")</td>
+                                    <td>@m.StateName</td>
+                                    <td>
+                                        @if (!m.IsBlocked)
+                                        {
+                                            <form asp-controller="Cabinet" asp-action="AdminExtendCustom" method="post" class="d-inline">
+                                                <input type="hidden" name="membershipId" value="@m.Id" />
+                                                <input type="number" name="extraMonths" value="1" min="0" max="24" style="width: 50px;" />
+                                                <input type="number" name="extraVisits" value="4" min="0" max="50" style="width: 50px;" />
+                                                <button type="submit" class="btn-brown-outline py-1 px-2">+Продлить</button>
+                                            </form>
+                                        }
+                                        <form asp-controller="Cabinet" asp-action="AdminToggleBlock" method="post" class="d-inline">
+                                            <input type="hidden" name="membershipId" value="@m.Id" />
+                                            <button type="submit" class="btn-orange py-1 px-2">@(m.IsBlocked ? "Разблок." : "Блок")</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    </div>
+</section>

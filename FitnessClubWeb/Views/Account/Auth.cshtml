@@ -1,0 +1,44 @@
+﻿@{
+    ViewData["Title"] = "Авторизация";
+}
+
+<section class="bg-cabinet-room py-5">
+    <div class="container" style="max-width: 520px;">
+        <div class="club-card">
+            <div class="club-card-header">Вход в личный кабинет</div>
+            <div class="club-card-body">
+                @if (ViewBag.Error != null)
+                {
+                    <div class="alert mb-3" style="background: rgba(220, 38, 38, 0.25); color: #fca5a5; border-radius: 8px;">
+                        @ViewBag.Error
+                    </div>
+                }
+
+                <form asp-controller="Account" asp-action="Auth" method="post">
+                    <div class="mb-3">
+                        <label class="small text-uppercase mb-1" style="color: var(--text-muted);">Логин</label>
+                        <input type="text" name="login" class="form-control" required />
+                    </div>
+                    <div class="mb-4">
+                        <label class="small text-uppercase mb-1" style="color: var(--text-muted);">Пароль</label>
+                        <input type="password" name="password" class="form-control" required />
+                    </div>
+                    <button type="submit" class="btn-orange w-100 mb-3">Войти</button>
+                </form>
+
+                <div class="text-center mb-3">
+                    <a asp-controller="Account" asp-action="Register" class="btn-brown-outline w-100 text-decoration-none">
+                        Нет аккаунта? Зарегистрироваться
+                    </a>
+                </div>
+
+                <div class="p-3 small" style="background: rgba(8, 6, 4, 0.65); border-radius: 10px; color: var(--text-muted);">
+                    <div class="fw-bold text-uppercase mb-1" style="color: var(--accent-orange);">Демо-аккаунты (пароль: 123):</div>
+                    <div>• Администратор: <strong>admin</strong></div>
+                    <div>• Тренер: <strong>trainer</strong> / <strong>yoga_coach</strong> / <strong>swim_coach</strong></div>
+                    <div>• Клиент: <strong>client</strong> / <strong>petrova</strong></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

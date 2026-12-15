@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddRazorPages();
+builder.Services.AddControllersWithViews();
 builder.Services.AddDbContext<FitnessClubDbContext>(options =>
     options.UseSqlite("Data Source=fitnessclub.db"));
 builder.Services.AddScoped<FitnessClubRepository>();
@@ -18,7 +18,6 @@ builder.Services.AddSession(options =>
 
 var app = builder.Build();
 
-// Автоматическое создание БД fitnessclub.db и заполнение начальными данными
 using (var scope = app.Services.CreateScope())
 {
     var repo = scope.ServiceProvider.GetRequiredService<FitnessClubRepository>();
@@ -27,7 +26,7 @@ using (var scope = app.Services.CreateScope())
 
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Error");
+    app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
 }
 
@@ -36,6 +35,9 @@ app.UseStaticFiles();
 app.UseRouting();
 app.UseSession();
 app.UseAuthorization();
-app.MapRazorPages();
+
+app.MapControllerRoute(
+    name: "default",
+    pattern: "{controller=Home}/{action=Index}/{id?}");
 
 app.Run();

@@ -1,0 +1,60 @@
+﻿@using Microsoft.AspNetCore.Http
+@{
+    var userId = Context.Session.GetInt32("UserId");
+    var userName = Context.Session.GetString("UserName");
+}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] — IRON CLUB</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <header class="club-navbar">
+        <div class="container d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <a asp-controller="Home" asp-action="Index" class="club-brand">
+                <span class="brand-iron">IRON</span><span class="brand-metal">CLUB</span>
+            </a>
+
+            <nav class="d-flex flex-wrap align-items-center gap-4">
+                <a asp-controller="Home" asp-action="Index" class="nav-link-club">Главная</a>
+                <a asp-controller="Schedule" asp-action="Index" class="nav-link-club">Расписание</a>
+                <a asp-controller="Tariffs" asp-action="Index" class="nav-link-club">Услуги и цены</a>
+                <a asp-controller="Reviews" asp-action="Index" class="nav-link-club">Отзывы</a>
+            </nav>
+
+            <div class="d-flex align-items-center gap-2">
+                @if (userId.HasValue)
+                {
+                    <a asp-controller="Cabinet" asp-action="Index" class="btn-orange text-decoration-none py-1 px-3">
+                        Кабинет (@userName)
+                    </a>
+                    <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
+                        <button type="submit" class="btn-brown-outline py-1 px-3">Выход</button>
+                    </form>
+                }
+                else
+                {
+                    <a asp-controller="Account" asp-action="Auth" class="btn-orange text-decoration-none py-1 px-3">Вход</a>
+                    <a asp-controller="Account" asp-action="Register" class="btn-brown-outline text-decoration-none py-1 px-3">Регистрация</a>
+                }
+            </div>
+        </div>
+    </header>
+
+    <main>
+        @RenderBody()
+    </main>
+
+    <footer class="py-4 text-center small" style="color: var(--text-muted);">
+        <div class="container">
+            © 2026 IRON CLUB — Информационная система управления фитнес-клубом (ASP.NET Core MVC)
+        </div>
+    </footer>
+
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
