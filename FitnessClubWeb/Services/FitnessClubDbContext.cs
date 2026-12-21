@@ -31,7 +31,7 @@ public class FitnessClubDbContext : DbContext
             .HasValue<TrainerUser>("Trainer")
             .HasValue<AdministratorUser>("Administrator");
 
-        // 2. АГРЕГАЦИЯ: Услуга (1) ◇── ТипЗанятия (1..*) ["распространяется на"]
+        // 2. АГРЕГАЦИЯ: Услуга (0..*) ──> ТипЗанятия (1..*) ["распространяется на"]
         modelBuilder.Entity<ServiceTariff>()
             .HasMany(s => s.IncludedWorkouts)
             .WithMany(w => w.Services);

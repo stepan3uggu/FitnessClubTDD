@@ -13,12 +13,15 @@ public class ClientMembership
 
     public DateTime PurchaseDate { get; set; } = DateTime.Today;
     public DateTime ExpirationDate { get; set; } = DateTime.Today.AddDays(30);
+    public int TotalVisits { get; set; }
     public int RemainingVisits { get; set; }
-    public int UsedVisits { get; set; }
     public bool IsFrozen { get; set; }
 
     public bool IsBlocked { get; set; }
     public string? BlockReason { get; set; }
+
+    [NotMapped]
+    public int UsedVisits => TotalVisits - RemainingVisits;
 
     [NotMapped]
     public bool IsExpired => DateTime.Today > ExpirationDate.Date;
@@ -43,6 +46,7 @@ public class ClientMembership
 
         if (extraVisits > 0)
         {
+            TotalVisits += extraVisits;
             RemainingVisits += extraVisits;
         }
     }
@@ -59,6 +63,5 @@ public class ClientMembership
             throw new InvalidOperationException("Невозможно списать занятие: остаток занятий равен 0.");
 
         RemainingVisits--;
-        UsedVisits++;
     }
 }

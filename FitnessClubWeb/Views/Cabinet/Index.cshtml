@@ -83,7 +83,7 @@
                 <div class="club-card-body">
                     <table class="table-club">
                         <thead>
-                            <tr><th>№</th><th>Услуга</th><th>Направления</th><th>Остаток / Исп.</th><th>До</th><th>Статус</th><th>Действие</th></tr>
+                            <tr><th>№</th><th>Услуга</th><th>Направления</th><th>Использовано / осталось</th><th>До</th><th>Статус</th><th>Действие</th></tr>
                         </thead>
                         <tbody>
                             @foreach (var m in myMemberships)
@@ -92,7 +92,7 @@
                                     <td>#@m.Id</td>
                                     <td><strong>@m.Service.Name</strong></td>
                                     <td class="small">@string.Join(", ", m.Service.IncludedWorkouts.Select(w => w.Name))</td>
-                                    <td><strong style="color: var(--accent-orange);">@m.RemainingVisits</strong> / @m.UsedVisits</td>
+                                    <td>@m.UsedVisits / <strong style="color: var(--accent-orange);">@m.RemainingVisits</strong></td>
                                     <td>@m.ExpirationDate.ToString("dd.MM.yyyy")</td>
                                     <td>@m.StateName</td>
                                     <td>

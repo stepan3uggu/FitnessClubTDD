@@ -15,6 +15,7 @@ public class FitnessClubRepository
     public void EnsureDatabaseSeeded()
     {
         _db.Database.EnsureCreated();
+        UpgradeMembershipVisitTotals();
         if (_db.Users.Any()) return;
 
         var admin = new AdministratorUser
@@ -262,8 +263,8 @@ public class FitnessClubRepository
             ServiceId = sStandard.Id,
             PurchaseDate = DateTime.Today.AddDays(-5),
             ExpirationDate = DateTime.Today.AddDays(25),
-            RemainingVisits = 7,
-            UsedVisits = 1
+            TotalVisits = sStandard.VisitsIncluded,
+            RemainingVisits = 7
         };
         var m2 = new ClientMembership
         {
@@ -272,8 +273,8 @@ public class FitnessClubRepository
             ServiceId = sVip.Id,
             PurchaseDate = DateTime.Today.AddDays(-3),
             ExpirationDate = DateTime.Today.AddDays(27),
-            RemainingVisits = 14,
-            UsedVisits = 2
+            TotalVisits = sVip.VisitsIncluded,
+            RemainingVisits = 14
         };
         _db.Memberships.AddRange(m1, m2);
         _db.SaveChanges();
@@ -314,6 +315,22 @@ public class FitnessClubRepository
         );
 
         _db.SaveChanges();
+    }
+
+    private void UpgradeMembershipVisitTotals()
+    {
+        using var transaction = _db.Database.BeginTransaction();
+        var hasUsedVisitsColumn = _db.Database.SqlQueryRaw<string>(
+            """SELECT name AS "Value" FROM pragma_table_info('Memberships') WHERE name = 'UsedVisits'""").Any();
+
+        if (hasUsedVisitsColumn)
+        {
+            // Сумма старых счётчиков учитывает занятия, добавленные при продлении.
+            _db.Database.ExecuteSqlRaw("ALTER TABLE Memberships RENAME COLUMN UsedVisits TO TotalVisits");
+            _db.Database.ExecuteSqlRaw("UPDATE Memberships SET TotalVisits = TotalVisits + RemainingVisits");
+        }
+
+        transaction.Commit();
     }
 
     public void GenerateRealisticWeekSchedule()
@@ -513,6 +530,7 @@ public class FitnessClubRepository
             ServiceId = service.Id,
             PurchaseDate = DateTime.Today,
             ExpirationDate = DateTime.Today.AddDays(service.DurationDays),
+            TotalVisits = service.VisitsIncluded,
             RemainingVisits = service.VisitsIncluded
         });
         _db.SaveChanges();
@@ -547,6 +565,7 @@ public class FitnessClubRepository
                 ServiceId = matchedService.Id,
                 PurchaseDate = DateTime.Today,
                 ExpirationDate = DateTime.Today.AddDays(matchedService.DurationDays),
+                TotalVisits = matchedService.VisitsIncluded,
                 RemainingVisits = matchedService.VisitsIncluded
             });
             _db.SaveChanges();
@@ -582,6 +601,7 @@ public class FitnessClubRepository
             ServiceId = customService.Id,
             PurchaseDate = DateTime.Today,
             ExpirationDate = DateTime.Today.AddDays(durationDays),
+            TotalVisits = visitsIncluded,
             RemainingVisits = visitsIncluded
         });
         _db.SaveChanges();
@@ -629,10 +649,12 @@ public class FitnessClubRepository
         if (extraMonths <= 0 && extraVisits <= 0)
             throw new InvalidOperationException("Укажите количество месяцев или дополнительных посещений.");
 
+        using var transaction = _db.Database.BeginTransaction();
         var m = _db.Memberships.FirstOrDefault(x => x.Id == membershipId)
             ?? throw new InvalidOperationException("Абонемент не найден.");
         m.Extend(extraMonths, extraVisits);
         _db.SaveChanges();
+        transaction.Commit();
     }
 
     public void BookSeat(int clientId, int sessionId, int seatNumber)
@@ -691,6 +713,7 @@ public class FitnessClubRepository
 
     public void MarkAttendance(int sessionId, int seatNumber, bool isPresent)
     {
+        using var transaction = _db.Database.BeginTransaction();
         var session = _db.Sessions.Include(s => s.Bookings).FirstOrDefault(s => s.Id == sessionId)
             ?? throw new InvalidOperationException("Сеанс не найден.");
         var record = session.Bookings.FirstOrDefault(b => b.SeatNumber == seatNumber)
@@ -710,6 +733,7 @@ public class FitnessClubRepository
             record.Status = "Не явился";
         }
         _db.SaveChanges();
+        transaction.Commit();
     }
 
     public void AddReviewForModeration(int clientId, string workoutTitle, int rating, string comment)
