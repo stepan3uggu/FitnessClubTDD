@@ -15,7 +15,8 @@ public class ClientMembership
     public DateTime ExpirationDate { get; set; } = DateTime.Today.AddDays(30);
     public int TotalVisits { get; set; }
     public int RemainingVisits { get; set; }
-    public bool IsFrozen { get; set; }
+    public bool IsFrozen { get; private set; }
+    public DateTime? FrozenSince { get; private set; }
 
     public bool IsBlocked { get; set; }
     public string? BlockReason { get; set; }
@@ -23,8 +24,11 @@ public class ClientMembership
     [NotMapped]
     public int UsedVisits => TotalVisits - RemainingVisits;
 
+    // На время заморозки срок и продление считаем от даты начала паузы.
+    private DateTime ReferenceDate => FrozenSince?.Date ?? DateTime.Today;
+
     [NotMapped]
-    public bool IsExpired => DateTime.Today > ExpirationDate.Date;
+    public bool IsExpired => ReferenceDate > ExpirationDate.Date;
 
     [NotMapped]
     public string StateName =>
@@ -33,6 +37,29 @@ public class ClientMembership
         IsExpired ? "Просрочен" :
         RemainingVisits <= 0 ? "Исчерпан" : "Активен";
 
+    public void ToggleFreeze()
+    {
+        if (IsBlocked)
+            throw new InvalidOperationException("Нельзя изменить заморозку заблокированного абонемента.");
+
+        var today = DateTime.Today;
+        if (IsFrozen)
+        {
+            var pausedDays = (today - ReferenceDate).Days;
+            ExpirationDate = ExpirationDate.AddDays(Math.Max(0, pausedDays));
+            FrozenSince = null;
+            IsFrozen = false;
+        }
+        else
+        {
+            if (IsExpired)
+                throw new InvalidOperationException("Нельзя заморозить просроченный абонемент.");
+
+            FrozenSince = today;
+            IsFrozen = true;
+        }
+    }
+
     public void Extend(int months, int extraVisits)
     {
         if (IsBlocked)
@@ -40,7 +67,7 @@ public class ClientMembership
 
         if (months > 0)
         {
-            var baseDate = ExpirationDate > DateTime.Today ? ExpirationDate : DateTime.Today;
+            var baseDate = ExpirationDate > ReferenceDate ? ExpirationDate : ReferenceDate;
             ExpirationDate = baseDate.AddMonths(months);
         }
 

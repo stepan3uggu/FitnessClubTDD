@@ -1,4 +1,15 @@
 ﻿@model CabinetViewModel
+@functions {
+    private static string MembershipTerm(ClientMembership membership)
+    {
+        if (membership.FrozenSince is not DateTime start)
+            return membership.ExpirationDate.ToString("dd.MM.yyyy");
+
+        int days = (membership.ExpirationDate.Date - start.Date).Days;
+        if (days < 0) return "Срок истёк";
+        return days == 0 ? "До дня разморозки включительно" : $"Осталось {days} дн.";
+    }
+}
 @{
     ViewData["Title"] = "Личный кабинет";
     var allUsers = Model.Repo.GetUsers();
@@ -83,7 +94,7 @@
                 <div class="club-card-body">
                     <table class="table-club">
                         <thead>
-                            <tr><th>№</th><th>Услуга</th><th>Направления</th><th>Использовано / осталось</th><th>До</th><th>Статус</th><th>Действие</th></tr>
+                            <tr><th>№</th><th>Услуга</th><th>Направления</th><th>Использовано / осталось</th><th>Срок действия</th><th>Статус</th><th>Действие</th></tr>
                         </thead>
                         <tbody>
                             @foreach (var m in myMemberships)
@@ -93,10 +104,10 @@
                                     <td><strong>@m.Service.Name</strong></td>
                                     <td class="small">@string.Join(", ", m.Service.IncludedWorkouts.Select(w => w.Name))</td>
                                     <td>@m.UsedVisits / <strong style="color: var(--accent-orange);">@m.RemainingVisits</strong></td>
-                                    <td>@m.ExpirationDate.ToString("dd.MM.yyyy")</td>
+                                    <td>@MembershipTerm(m)</td>
                                     <td>@m.StateName</td>
                                     <td>
-                                        @if (!m.IsBlocked)
+                                        @if (!m.IsBlocked && (m.IsFrozen || !m.IsExpired))
                                         {
                                             <form asp-controller="Cabinet" asp-action="ToggleFreeze" method="post" class="m-0">
                                                 <input type="hidden" name="membershipId" value="@m.Id" />
@@ -217,7 +228,7 @@
                 <div class="club-card-header">Реестр абонементов клиентов</div>
                 <div class="club-card-body">
                     <table class="table-club">
-                        <thead><tr><th>Клиент</th><th>Услуга</th><th>Остаток</th><th>До</th><th>Статус</th><th>Действия</th></tr></thead>
+                        <thead><tr><th>Клиент</th><th>Услуга</th><th>Остаток</th><th>Срок действия</th><th>Статус</th><th>Действия</th></tr></thead>
                         <tbody>
                             @foreach (var m in allMemberships)
                             {
@@ -225,7 +236,7 @@
                                     <td><strong>@m.ClientFullName</strong></td>
                                     <td>@m.Service.Name</td>
                                     <td><strong>@m.RemainingVisits</strong></td>
-                                    <td>@m.ExpirationDate.ToString("dd.MM.yyyy")</td>
+                                    <td>@MembershipTerm(m)</td>
                                     <td>@m.StateName</td>
                                     <td>
                                         @if (!m.IsBlocked)

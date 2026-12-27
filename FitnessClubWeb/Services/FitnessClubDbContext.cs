@@ -31,7 +31,7 @@ public class FitnessClubDbContext : DbContext
             .HasValue<TrainerUser>("Trainer")
             .HasValue<AdministratorUser>("Administrator");
 
-        // 2. АГРЕГАЦИЯ: Услуга (0..*) ──> ТипЗанятия (1..*) ["распространяется на"]
+        // 2. АССОЦИАЦИЯ: Услуга (0..*) ──> ТипЗанятия (1..*) ["распространяется на"]
         modelBuilder.Entity<ServiceTariff>()
             .HasMany(s => s.IncludedWorkouts)
             .WithMany(w => w.Services);
@@ -113,5 +113,14 @@ public class FitnessClubDbContext : DbContext
             .WithMany()
             .HasForeignKey(v => v.ClientId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // В пределах одного сеанса каждое место и каждый клиент встречаются только один раз.
+        modelBuilder.Entity<VisitRecord>()
+            .HasIndex(v => new { v.SessionId, v.SeatNumber })
+            .IsUnique();
+
+        modelBuilder.Entity<VisitRecord>()
+            .HasIndex(v => new { v.SessionId, v.ClientId })
+            .IsUnique();
     }
 }

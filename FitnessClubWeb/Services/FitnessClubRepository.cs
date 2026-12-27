@@ -1,4 +1,5 @@
 ﻿using FitnessClubWeb.Models;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace FitnessClubWeb.Services;
@@ -15,7 +16,7 @@ public class FitnessClubRepository
     public void EnsureDatabaseSeeded()
     {
         _db.Database.EnsureCreated();
-        UpgradeMembershipVisitTotals();
+        UpgradeDatabaseSchema();
         if (_db.Users.Any()) return;
 
         var admin = new AdministratorUser
@@ -317,7 +318,7 @@ public class FitnessClubRepository
         _db.SaveChanges();
     }
 
-    private void UpgradeMembershipVisitTotals()
+    private void UpgradeDatabaseSchema()
     {
         using var transaction = _db.Database.BeginTransaction();
         var hasUsedVisitsColumn = _db.Database.SqlQueryRaw<string>(
@@ -329,6 +330,22 @@ public class FitnessClubRepository
             _db.Database.ExecuteSqlRaw("ALTER TABLE Memberships RENAME COLUMN UsedVisits TO TotalVisits");
             _db.Database.ExecuteSqlRaw("UPDATE Memberships SET TotalVisits = TotalVisits + RemainingVisits");
         }
+
+        var hasFrozenSince = _db.Database.SqlQueryRaw<string>(
+            """SELECT name AS "Value" FROM pragma_table_info('Memberships') WHERE name = 'FrozenSince'""").Any();
+        if (!hasFrozenSince)
+        {
+            _db.Database.ExecuteSqlRaw("ALTER TABLE Memberships ADD COLUMN FrozenSince TEXT NULL");
+            // В старой базе дата заморозки неизвестна. Начинаем отсчёт с обновления.
+            _db.Database.ExecuteSqlInterpolated(
+                $"UPDATE Memberships SET FrozenSince = {DateTime.Today} WHERE IsFrozen = 1");
+        }
+
+        // EnsureCreated не добавляет новые индексы в уже существующую базу.
+        _db.Database.ExecuteSqlRaw(
+            "CREATE UNIQUE INDEX IF NOT EXISTS IX_VisitRecords_SessionId_SeatNumber ON VisitRecords (SessionId, SeatNumber)");
+        _db.Database.ExecuteSqlRaw(
+            "CREATE UNIQUE INDEX IF NOT EXISTS IX_VisitRecords_SessionId_ClientId ON VisitRecords (SessionId, ClientId)");
 
         transaction.Commit();
     }
@@ -628,9 +645,10 @@ public class FitnessClubRepository
     public void ToggleFreeze(int membershipId)
     {
         var m = _db.Memberships.FirstOrDefault(x => x.Id == membershipId) ?? throw new InvalidOperationException("Абонемент не найден.");
-        if (m.IsBlocked)
-            throw new InvalidOperationException("Нельзя заморозить заблокированный абонемент.");
-        m.IsFrozen = !m.IsFrozen;
+        if (!m.IsFrozen && _db.VisitRecords.Any(v => v.MembershipId == membershipId && v.Status == "Записан"))
+            throw new InvalidOperationException("Нельзя заморозить абонемент, пока по нему есть записи на занятия. Сначала отмените их или дождитесь отметки тренера.");
+
+        m.ToggleFreeze();
         _db.SaveChanges();
     }
 
@@ -682,7 +700,7 @@ public class FitnessClubRepository
         if (validMembership == null)
             throw new InvalidOperationException($"Нет подходящего активного абонемента для направления «{session.Workout.Name}».");
 
-        session.Bookings.Add(new VisitRecord
+        var booking = new VisitRecord
         {
             SessionId = session.Id,
             MembershipId = validMembership.Id,
@@ -690,8 +708,22 @@ public class FitnessClubRepository
             ClientFullName = validMembership.ClientFullName,
             SeatNumber = seatNumber,
             Status = "Записан"
-        });
-        _db.SaveChanges();
+        };
+        session.Bookings.Add(booking);
+        try
+        {
+            _db.SaveChanges();
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is SqliteException { SqliteExtendedErrorCode: 2067 })
+        {
+            // SQLITE_CONSTRAINT_UNIQUE: другая бронь сохранилась после наших проверок.
+            session.Bookings.Remove(booking);
+            _db.Entry(booking).State = EntityState.Detached;
+            var alreadyBooked = _db.VisitRecords.Any(v => v.SessionId == sessionId && v.ClientId == clientId);
+            throw new InvalidOperationException(alreadyBooked
+                ? "Вы уже записаны на этот сеанс."
+                : $"Место №{seatNumber} уже занято.", ex);
+        }
     }
 
     public void CancelSeatBooking(int sessionId, int seatNumber, UserAccount requester)
